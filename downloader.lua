@@ -1,129 +1,259 @@
 local _args = ...
-if type(_args) ~= "table" then _args = {} end
-
-local isfile = isfile or function(file)
-	local suc, res = pcall(function() return readfile(file) end)
-	return suc and res ~= nil and res ~= ''
+if type(_args) ~= "table" then
+	_args = {}
 end
-local delfile = delfile or function(file) writefile(file, '') end
 
-local function downloadFile(path, func)
-	if not isfile(path) then
-		local suc, res = pcall(function()
-			return game:HttpGet('https://raw.githubusercontent.com/danielayobami903-stack/Onyxv4'..readfile('aerov4/profiles/commit.txt')..'/'..select(1, path:gsub('aerov4/', '')), true)
-		end)
-		if not suc or res == '404: Not Found' then error(res) end
-		if path:find('%.lua') then
-			res = '--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.\n'..res
-		end
-		writefile(path, res)
+local OWNER = "danielayobami903-stack"
+local REPO = "Onyxv4"
+local BRANCH = "main"
+local ROOT = "aerov4"
+
+local API_BASE = "https://api.github.com/repos/" .. OWNER .. "/" .. REPO
+local RAW_BASE = "https://raw.githubusercontent.com/" .. OWNER .. "/" .. REPO
+
+local LEGACY_WATERMARK = "--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates."
+local WATERMARK = "--This watermark is used to delete the file if its cached, remove it to make the file persist after Onyxv4 updates."
+
+local httpService = game:GetService("HttpService")
+
+local fileExists = isfile or function(path)
+	local ok, result = pcall(readfile, path)
+	return ok and type(result) == "string" and result ~= ""
+end
+
+local function deleteFile(path)
+	if type(delfile) == "function" then
+		return pcall(delfile, path)
 	end
-	return (func or readfile)(path)
+
+	return pcall(writefile, path, "")
+end
+
+local function ensureFolder(path)
+	if not isfolder(path) then
+		makefolder(path)
+	end
+end
+
+local function readText(path, fallback)
+	if not fileExists(path) then
+		return fallback
+	end
+
+	local ok, result = pcall(readfile, path)
+	if ok and type(result) == "string" then
+		return result
+	end
+
+	return fallback
+end
+
+local function getCommit(ref)
+	local ok, response = pcall(function()
+		return game:HttpGet(API_BASE .. "/commits/" .. ref, true)
+	end)
+
+	if not ok or type(response) ~= "string" then
+		return nil
+	end
+
+	local decodedOk, decoded = pcall(function()
+		return httpService:JSONDecode(response)
+	end)
+
+	if not decodedOk or type(decoded) ~= "table" then
+		return nil
+	end
+
+	local sha = decoded.sha
+	if type(sha) == "string" and #sha == 40 and sha:match("^[a-fA-F0-9]+$") then
+		return sha
+	end
+
+	return nil
+end
+
+local function getCurrentRef()
+	local storedRef = readText(ROOT .. "/profiles/commit.txt", BRANCH)
+	local latestRef = readText(ROOT .. "/profiles/latest.txt", "")
+
+	if #latestRef == 40 and latestRef:match("^[a-fA-F0-9]+$") then
+		return latestRef
+	end
+
+	if #storedRef == 40 and storedRef:match("^[a-fA-F0-9]+$") then
+		return storedRef
+	end
+
+	return getCommit(BRANCH) or storedRef
+end
+
+local function downloadFile(path, callback)
+	if not fileExists(path) then
+		local relativePath = path:gsub("^" .. ROOT .. "/", "")
+		local ref = readText(ROOT .. "/profiles/commit.txt", BRANCH)
+		local url = RAW_BASE .. "/" .. ref .. "/" .. relativePath
+
+		local ok, response = pcall(function()
+			return game:HttpGet(url, true)
+		end)
+
+		if not ok or type(response) ~= "string" or response == "404: Not Found" then
+			error("Onyxv4 download failed for " .. relativePath .. ": " .. tostring(response))
+		end
+
+		if path:match("%.lua$") then
+			response = WATERMARK .. "\n" .. response
+		end
+
+		local writeOk, writeError = pcall(writefile, path, response)
+		if not writeOk then
+			error("Could not cache " .. relativePath .. ": " .. tostring(writeError))
+		end
+	end
+
+	return (callback or readfile)(path)
 end
 
 local function wipeFolder(path)
-	if not isfolder(path) then return end
-	for _, file in listfiles(path) do
-		if file:find('loader') then continue end
-		if isfile(file) and select(1, readfile(file):find('--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.')) == 1 then
-			delfile(file)
-		end
+	if not isfolder(path) then
+		return
 	end
-end
 
-for _, folder in {'aerov4', 'aerov4/games', 'aerov4/profiles', 'aerov4/assets', 'aerov4/libraries', 'aerov4/guis'} do
-	if not isfolder(folder) then makefolder(folder) end
-end
-
-if not isfile('aerov4/profiles/commit.txt') then
-	writefile('aerov4/profiles/commit.txt', 'main')
-end
-
-local function downloadPremadeProfiles(commit)
-	local httpService = game:GetService('HttpService')
-	if isfolder('aerov4/profiles/premade') then
-		for _, file in listfiles('aerov4/profiles/premade') do
-			pcall(function() if isfile(file) then delfile(file) end end)
-		end
-	else
-		makefolder('aerov4/profiles/premade')
-	end
-	local success, response = pcall(function()
-		return game:HttpGet('https://api.github.com/repos/wrealaero/aerov4/contents/profiles/premade?ref=' .. commit)
-	end)
-	if success and response then
-		local ok, files = pcall(function() return httpService:JSONDecode(response) end)
-		if ok and type(files) == 'table' then
-			for _, file in pairs(files) do
-				if file.name and file.name:find('.txt') and file.name ~= 'commit.txt' then
-					local baseName = (file.name:match('^(.-)%.txt$') or file.name):gsub('%d+$', '')
-					local fileId = (game.GameId == 2619619496) and game.GameId or game.PlaceId
-					local filePath = 'aerov4/profiles/premade/' .. baseName .. tostring(fileId) .. '.txt'
-					local ds, dc = pcall(function() return game:HttpGet(file.download_url, true) end)
-					if ds and dc and dc ~= '404: Not Found' then writefile(filePath, dc) end
+	for _, file in ipairs(listfiles(path)) do
+		if not file:lower():find("loader", 1, true) and fileExists(file) then
+			local ok, contents = pcall(readfile, file)
+			if ok and type(contents) == "string" then
+				if contents:sub(1, #WATERMARK) == WATERMARK
+					or contents:sub(1, #LEGACY_WATERMARK) == LEGACY_WATERMARK then
+					deleteFile(file)
 				end
 			end
 		end
 	end
 end
 
-if not shared.VapeDeveloper then
-	local commit = isfile('aerov4/profiles/commit.txt') and readfile('aerov4/profiles/commit.txt') or ''
-	local latest = isfile('aerov4/profiles/latest.txt') and readfile('aerov4/profiles/latest.txt') or ''
-	if #commit ~= 40 then
-		local ok, res = pcall(function()
-			return game:HttpGet('https://api.github.com/repos/wrealaero/aerov4/commits/main', true)
-		end)
-		if ok and res then
-			local h = res:match('"sha":"([a-f0-9]+)"')
-			if h and #h == 40 then commit = h end
-		end
-		if #commit ~= 40 then commit = 'main' end
-		latest = commit
-		pcall(writefile, 'aerov4/profiles/latest.txt', latest)
-	elseif #latest == 40 and latest ~= commit then
-		commit = latest
+for _, folder in ipairs({
+	ROOT,
+	ROOT .. "/games",
+	ROOT .. "/profiles",
+	ROOT .. "/assets",
+	ROOT .. "/libraries",
+	ROOT .. "/guis",
+	ROOT .. "/profiles/premade",
+}) do
+	ensureFolder(folder)
+end
+
+local commitPath = ROOT .. "/profiles/commit.txt"
+local latestPath = ROOT .. "/profiles/latest.txt"
+local premadePath = ROOT .. "/profiles/premade"
+
+if not fileExists(commitPath) then
+	writefile(commitPath, BRANCH)
+end
+
+local function downloadPremadeProfiles(ref)
+	local ok, response = pcall(function()
+		return game:HttpGet(API_BASE .. "/contents/profiles/premade?ref=" .. ref, true)
+	end)
+
+	if not ok or type(response) ~= "string" then
+		return false
 	end
-	task.spawn(function()
-		local ok, res = pcall(function()
-			return game:HttpGet('https://api.github.com/repos/wrealaero/aerov4/commits/main', true)
-		end)
-		if ok and res then
-			local h = res:match('"sha":"([a-f0-9]+)"')
-			if h and #h == 40 then
-				pcall(writefile, 'aerov4/profiles/latest.txt', h)
+
+	local decodedOk, files = pcall(function()
+		return httpService:JSONDecode(response)
+	end)
+
+	if not decodedOk or type(files) ~= "table" then
+		return false
+	end
+
+	local downloaded = {}
+
+	for _, file in ipairs(files) do
+		if type(file) == "table"
+			and type(file.name) == "string"
+			and file.name:match("%.txt$")
+			and file.name ~= "commit.txt"
+			and type(file.path) == "string" then
+
+			local baseName = file.name:match("^(.-)%.txt$")
+			baseName = baseName:gsub("%d+$", "")
+
+			local fileId = (game.GameId == 2619619496) and game.GameId or game.PlaceId
+			local destination = premadePath .. "/" .. baseName .. tostring(fileId) .. ".txt"
+			local rawUrl = RAW_BASE .. "/" .. ref .. "/" .. file.path
+
+			local downloadOk, contents = pcall(function()
+				return game:HttpGet(rawUrl, true)
+			end)
+
+			if not downloadOk or type(contents) ~= "string" or contents == "404: Not Found" then
+				return false
 			end
+
+			downloaded[destination] = contents
+		end
+	end
+
+	for _, existingFile in ipairs(listfiles(premadePath)) do
+		if fileExists(existingFile) then
+			deleteFile(existingFile)
+		end
+	end
+
+	for destination, contents in pairs(downloaded) do
+		local writeOk = pcall(writefile, destination, contents)
+		if not writeOk then
+			return false
+		end
+	end
+
+	return true
+end
+
+if not shared.VapeDeveloper then
+	local oldRef = readText(commitPath, BRANCH)
+	local targetRef = getCurrentRef()
+
+	if type(targetRef) ~= "string" or targetRef == "" then
+		targetRef = oldRef
+	end
+
+	task.spawn(function()
+		local latestCommit = getCommit(BRANCH)
+		if latestCommit then
+			pcall(writefile, latestPath, latestCommit)
 		end
 	end)
-	if commit ~= 'main' and (isfile('aerov4/profiles/commit.txt') and readfile('aerov4/profiles/commit.txt') or '') ~= commit then
-		wipeFolder('aerov4')
-		wipeFolder('aerov4/games')
-		wipeFolder('aerov4/guis')
-		pcall(function() if isfile('aerov4/guis/new.lua') then delfile('aerov4/guis/new.lua') end end)
-		wipeFolder('aerov4/libraries')
-		if isfolder('aerov4/profiles/premade') then
-			for _, file in listfiles('aerov4/profiles/premade') do
-				pcall(function() if isfile(file) then delfile(file) end end)
+
+	if targetRef ~= oldRef then
+		wipeFolder(ROOT)
+		wipeFolder(ROOT .. "/games")
+		wipeFolder(ROOT .. "/guis")
+		wipeFolder(ROOT .. "/libraries")
+
+		for _, file in ipairs(listfiles(premadePath)) do
+			if fileExists(file) then
+				deleteFile(file)
 			end
 		end
 	end
-	local oldCommit = isfile('aerov4/profiles/commit.txt') and readfile('aerov4/profiles/commit.txt') or ''
-	writefile('aerov4/profiles/commit.txt', commit)
-	local needPremade = (oldCommit ~= commit)
+
+	writefile(commitPath, targetRef)
+
+	local needPremade = targetRef ~= oldRef
 	if not needPremade then
-		needPremade = true
-		if isfolder('aerov4/profiles/premade') then
-			for _ in listfiles('aerov4/profiles/premade') do
-				needPremade = false
-				break
-			end
-		end
+		needPremade = #listfiles(premadePath) == 0
 	end
+
 	if needPremade then
-		pcall(downloadPremadeProfiles, commit)
+		downloadPremadeProfiles(targetRef)
 	end
 end
 
-return loadstring(downloadFile('aerov4/main.lua'), 'main')({
+return loadstring(downloadFile(ROOT .. "/main.lua"), "Onyxv4/main")({
 	Closet = _args.Closet,
 })
