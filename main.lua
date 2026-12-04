@@ -73,7 +73,7 @@ local function downloadFile(path, func)
 		local success = false
 		for attempt = 1, 3 do
 			local suc, result = pcall(function()
-				return game:HttpGet('https://raw.githubusercontent.com/danielayobami903-stack/Onyxv4/' .. readfile('aerov4/profiles/commit.txt') .. '/' .. select(1, path:gsub('aerov4/', '')), true)
+				return game:HttpGet('https://raw.githubusercontent.com/danielayobami903-stack/Onyxv4/' .. readfile('Onyxv4/profiles/commit.txt') .. '/' .. select(1, path:gsub('Onyxv4/', '')), true)
 			end)
 			if suc and result ~= '404: Not Found' then
 				res = result
@@ -186,21 +186,21 @@ local function finishLoading()
 	if not shared.vapereload then
 		if not vape.Categories then return end
 		if vape.Categories.Main.Options['GUI bind indicator'].Enabled then
-			vape:CreateNotification('[aerov4] Finished Loading', 'wsg ' .. shared.aerov4User .. ' ' .. (vape.VapeButton and 'Press the button in the top right to open GUI' or 'Press ' .. table.concat(vape.Keybind, ' + '):upper() .. ' to open GUI'), 5)
+			vape:CreateNotification('[Onyxv4] Finished Loading', 'wsg ' .. shared.Onyxv4User .. ' ' .. (vape.VapeButton and 'Press the button in the top right to open GUI' or 'Press ' .. table.concat(vape.Keybind, ' + '):upper() .. ' to open GUI'), 5)
 		end
 	end
 end
 
-if not isfile('aerov4/profiles/gui.txt') then
-	writefile('aerov4/profiles/gui.txt', 'new')
+if not isfile('Onyxv4/profiles/gui.txt') then
+	writefile('Onyxv4/profiles/gui.txt', 'new')
 end
-local gui = readfile('aerov4/profiles/gui.txt')
+local gui = readfile('Onyxv4/profiles/gui.txt')
 
-if not isfolder('aerov4/assets/' .. gui) then
-	makefolder('aerov4/assets/' .. gui)
+if not isfolder('Onyxv4/assets/' .. gui) then
+	makefolder('Onyxv4/assets/' .. gui)
 end
 
-local guiSource = downloadFile('aerov4/guis/' .. gui .. '.lua')
+local guiSource = downloadFile('Onyxv4/guis/' .. gui .. '.lua')
 local guiFunc, guiErr = loadstring(guiSource, 'gui')
 if not guiFunc then
 	local errMsg = tostring(guiErr)
@@ -218,18 +218,18 @@ if not guiFunc then
 		end
 		context = '\n\nContext:\n' .. table.concat(parts, '\n')
 	end
-	error('[aerov4] syntax error in ' .. gui .. '.lua' .. '\n' .. errMsg .. context)
+	error('[Onyxv4] syntax error in ' .. gui .. '.lua' .. '\n' .. errMsg .. context)
 end
 vape = guiFunc()
 if not vape then
-	error('[aerov4] GUI returned nil file may be corrupted try deleting aerov4/guis/' .. gui .. '.lua and reinjecting.')
+	error('[Onyxv4] GUI returned nil file may be corrupted try deleting Onyxv4/guis/' .. gui .. '.lua and reinjecting.')
 end
 if not vape.Load then
-	if delfile then pcall(function() delfile('aerov4/guis/' .. gui .. '.lua') end) end
-	error('[aerov4] gui file corrupted (missing load) reinject..')
+	if delfile then pcall(function() delfile('Onyxv4/guis/' .. gui .. '.lua') end) end
+	error('[Onyxv4] gui file corrupted (missing load) reinject..')
 end
 if not vape.Init and not vape.Load then
-	error('[aerov4] failed to initialize properly reinject to fix this bs')
+	error('[Onyxv4] failed to initialize properly reinject to fix this bs')
 end
 shared.vape = vape
 task.wait(0.1)
@@ -256,11 +256,11 @@ if getgenv().Closet then
 end
 
 if not shared.VapeIndependent then
-	loadstring(downloadFile('aerov4/games/universal.lua'), 'universal')()
+	loadstring(downloadFile('Onyxv4/games/universal.lua'), 'universal')()
 	local gameFileId = (game.GameId == 2619619496) and (game.PlaceId == 6872265039 and 6872265039 or 6872274481) or (game.GameId == 10516888336 and 10516888336 or game.PlaceId)
 
-	if isfile('aerov4/games/' .. gameFileId .. '.lua') then
-		local gameSrc = downloadFile('aerov4/games/' .. gameFileId .. '.lua')
+	if isfile('Onyxv4/games/' .. gameFileId .. '.lua') then
+		local gameSrc = downloadFile('Onyxv4/games/' .. gameFileId .. '.lua')
 		local gameFunc, gameErr = loadstring(gameSrc, tostring(gameFileId))
 		if not gameFunc then
 			local ls = gameSrc:split('\n')
@@ -298,16 +298,16 @@ if not shared.VapeIndependent then
 				end
 				ctx = '\n\naround here:\n' .. table.concat(parts, '\n')
 			end
-			error('[aerov4] syntax error in ' .. gameFileId .. '.lua\n' .. msg .. where .. ctx)
+			error('[Onyxv4] syntax error in ' .. gameFileId .. '.lua\n' .. msg .. where .. ctx)
 		end
 		gameFunc(...)
 	else
 		if not shared.VapeDeveloper then
 			local suc, res = pcall(function()
-				return game:HttpGet('https://raw.githubusercontent.com/wrealaero/aerov4/' .. readfile('aerov4/profiles/commit.txt') .. '/games/' .. gameFileId .. '.lua', true)
+				return game:HttpGet('https://raw.githubusercontent.com/danielayobami903-stack/Onyxv4/' .. readfile('Onyxv4/profiles/commit.txt') .. '/games/' .. gameFileId .. '.lua', true)
 			end)
 			if suc and res and res ~= '404: Not Found' then
-				local path = 'aerov4/games/' .. gameFileId .. '.lua'
+				local path = 'Onyxv4/games/' .. gameFileId .. '.lua'
 				if not isfile(path) then
 					writefile(path, '--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.\n' .. res)
 				end
