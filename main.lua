@@ -1,10 +1,10 @@
 repeat task.wait() until game:IsLoaded()
 if shared.vape then shared.vape:Uninject() end
 
-local LOADER_URL = "https://raw.githubusercontent.com/danielayobami903-stack/Onyxv4/main/downloader.lua" 
+local LOADER_URL = "https://raw.githubusercontent.com/wrealaero/aerov4/main/downloader.lua" 
 local _initArgs = ...
 if type(_initArgs) ~= "table" then _initArgs = {} end
-shared.Onyxv4User = "little pussys"
+shared.aerov4User = "little fuckers"
 
 if identifyexecutor then
 	if table.find({'Wave', 'Seliware', 'Volt'}, ({identifyexecutor()})[1]) then
@@ -73,7 +73,7 @@ local function downloadFile(path, func)
 		local success = false
 		for attempt = 1, 3 do
 			local suc, result = pcall(function()
-				return game:HttpGet('https://raw.githubusercontent.com/danielayobami903-stack/Onyxv4/' .. readfile('Onyxv4/profiles/commit.txt') .. '/' .. select(1, path:gsub('Onyxv4/', '')), true)
+				return game:HttpGet('https://raw.githubusercontent.com/wrealaero/aerov4/' .. readfile('aerov4/profiles/commit.txt') .. '/' .. select(1, path:gsub('aerov4/', '')), true)
 			end)
 			if suc and result ~= '404: Not Found' then
 				res = result
@@ -94,18 +94,18 @@ local function downloadFile(path, func)
 end
 
 local function migrateProfiles()
-	if isfile('Onyx4/profiles/migrated_placeid.txt') then return end
+	if isfile('aerov4/profiles/migrated_placeid.txt') then return end
 
 	local oldId = tostring(game.GameId)
 	local newId = tostring(game.PlaceId)
 
 	if oldId == newId then
-		pcall(writefile, 'Onyxv4/profiles/migrated_placeid.txt', 'done')
+		pcall(writefile, 'aerov4/profiles/migrated_placeid.txt', 'done')
 		return
 	end
 
 	local suffix = oldId .. '.txt'
-	for _, path in ipairs(listfiles('Onyxv4/profiles')) do
+	for _, path in ipairs(listfiles('aerov4/profiles')) do
 		local name = path:gsub('\\', '/')
 		if name:sub(-#suffix) == suffix then
 			local newPath = name:sub(1, -#suffix - 1) .. newId .. '.txt'
@@ -115,8 +115,8 @@ local function migrateProfiles()
 		end
 	end
 
-	if isfolder('Onyxv4/profiles/premade') then
-		for _, path in ipairs(listfiles('Onyxv4/profiles/premade')) do
+	if isfolder('aerov4/profiles/premade') then
+		for _, path in ipairs(listfiles('aerov4/profiles/premade')) do
 			local name = path:gsub('\\', '/')
 			if name:sub(-#suffix) == suffix then
 				local newPath = name:sub(1, -#suffix - 1) .. newId .. '.txt'
@@ -127,7 +127,7 @@ local function migrateProfiles()
 		end
 	end
 
-	pcall(writefile, 'Onyxv4/profiles/migrated_placeid.txt', 'done')
+	pcall(writefile, 'aerov4/profiles/migrated_placeid.txt', 'done')
 end
 
 pcall(migrateProfiles)
@@ -135,7 +135,7 @@ pcall(migrateProfiles)
 local function finishLoading()
 	vape.Init = nil
 	if not vape.Load then
-		warn('[Onyxv4] vape.Load is nil skipping load')
+		warn('[aerov4] vape.Load is nil skipping load')
 		return
 	end
 	vape:Load()
@@ -186,13 +186,13 @@ local function finishLoading()
 	if not shared.vapereload then
 		if not vape.Categories then return end
 		if vape.Categories.Main.Options['GUI bind indicator'].Enabled then
-			vape:CreateNotification('[Onyxv4] Finished Loading', 'wsg ' .. shared.Onyxv4User .. ' ' .. (vape.VapeButton and 'Press the button in the top right to open GUI' or 'Press ' .. table.concat(vape.Keybind, ' + '):upper() .. ' to open GUI'), 5)
+			vape:CreateNotification('[aerov4] Finished Loading', 'wsg ' .. shared.aerov4User .. ' ' .. (vape.VapeButton and 'Press the button in the top right to open GUI' or 'Press ' .. table.concat(vape.Keybind, ' + '):upper() .. ' to open GUI'), 5)
 		end
 	end
 end
 
-if not isfile('Onyxv4/profiles/gui.txt') then
-	writefile('Onyxv4/profiles/gui.txt', 'new')
+if not isfile('aerov4/profiles/gui.txt') then
+	writefile('aerov4/profiles/gui.txt', 'new')
 end
 local gui = readfile('aerov4/profiles/gui.txt')
 
@@ -218,18 +218,18 @@ if not guiFunc then
 		end
 		context = '\n\nContext:\n' .. table.concat(parts, '\n')
 	end
-	error('[Onyxv4] syntax error in ' .. gui .. '.lua' .. '\n' .. errMsg .. context)
+	error('[aerov4] syntax error in ' .. gui .. '.lua' .. '\n' .. errMsg .. context)
 end
 vape = guiFunc()
 if not vape then
-	error('[Onyxv4] GUI returned nil file may be corrupted try deleting aerov4/guis/' .. gui .. '.lua and reinjecting.')
+	error('[aerov4] GUI returned nil file may be corrupted try deleting aerov4/guis/' .. gui .. '.lua and reinjecting.')
 end
 if not vape.Load then
 	if delfile then pcall(function() delfile('aerov4/guis/' .. gui .. '.lua') end) end
-	error('[Onyxv4] gui file corrupted (missing load) reinject..')
+	error('[aerov4] gui file corrupted (missing load) reinject..')
 end
 if not vape.Init and not vape.Load then
-	error('[Onyxv4] failed to initialize properly reinject to fix this bs')
+	error('[aerov4] failed to initialize properly reinject to fix this bs')
 end
 shared.vape = vape
 task.wait(0.1)
@@ -298,13 +298,13 @@ if not shared.VapeIndependent then
 				end
 				ctx = '\n\naround here:\n' .. table.concat(parts, '\n')
 			end
-			error('[Onyxv4] syntax error in ' .. gameFileId .. '.lua\n' .. msg .. where .. ctx)
+			error('[aerov4] syntax error in ' .. gameFileId .. '.lua\n' .. msg .. where .. ctx)
 		end
 		gameFunc(...)
 	else
 		if not shared.VapeDeveloper then
 			local suc, res = pcall(function()
-				return game:HttpGet('https://raw.githubusercontent.com/danielayobami903-stack/Onyxv4/' .. readfile('Onyxv4/profiles/commit.txt') .. '/games/' .. gameFileId .. '.lua', true)
+				return game:HttpGet('https://raw.githubusercontent.com/wrealaero/aerov4/' .. readfile('aerov4/profiles/commit.txt') .. '/games/' .. gameFileId .. '.lua', true)
 			end)
 			if suc and res and res ~= '404: Not Found' then
 				local path = 'aerov4/games/' .. gameFileId .. '.lua'
