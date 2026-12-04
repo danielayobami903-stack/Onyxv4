@@ -10,7 +10,7 @@ local delfile = delfile or function(file) writefile(file, '') end
 local function downloadFile(path, func)
 	if not isfile(path) then
 		local suc, res = pcall(function()
-			return game:HttpGet('https://raw.githubusercontent.com/danielayobami903-stack/Onyxv4/'..readfile('Onyxv4/profiles/commit.txt')..'/'..select(1, path:gsub('Onyx4/', '')), true)
+			return game:HttpGet('https://raw.githubusercontent.com/danielayobami903-stack/Onyxv4/'..readfile('Onyxv4/profiles/commit.txt')..'/'..select(1, path:gsub('Onyxv4/', '')), true)
 		end)
 		if not suc or res == '404: Not Found' then error(res) end
 		if path:find('%.lua') then
