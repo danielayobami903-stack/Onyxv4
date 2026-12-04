@@ -6,7 +6,7 @@ end
 local OWNER = "danielayobami903-stack"
 local REPO = "Onyxv4"
 local BRANCH = "main"
-local ROOT = "aerov4"
+local ROOT = "Onyxv4"
 
 local API_BASE = "https://api.github.com/repos/" .. OWNER .. "/" .. REPO
 local RAW_BASE = "https://raw.githubusercontent.com/" .. OWNER .. "/" .. REPO
