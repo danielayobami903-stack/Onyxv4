@@ -259,8 +259,8 @@ if not shared.VapeIndependent then
 	loadstring(downloadFile('aerov4/games/universal.lua'), 'universal')()
 	local gameFileId = (game.GameId == 2619619496) and (game.PlaceId == 6872265039 and 6872265039 or 6872274481) or (game.GameId == 10516888336 and 10516888336 or game.PlaceId)
 
-	if isfile('Onyxv4/games/' .. gameFileId .. '.lua') then
-		local gameSrc = downloadFile('Onyxv4/games/' .. gameFileId .. '.lua')
+	if isfile('aerov4/games/' .. gameFileId .. '.lua') then
+		local gameSrc = downloadFile('aerov4/games/' .. gameFileId .. '.lua')
 		local gameFunc, gameErr = loadstring(gameSrc, tostring(gameFileId))
 		if not gameFunc then
 			local ls = gameSrc:split('\n')
@@ -307,7 +307,7 @@ if not shared.VapeIndependent then
 				return game:HttpGet('https://raw.githubusercontent.com/danielayobami903-stack/Onyxv4/' .. readfile('Onyxv4/profiles/commit.txt') .. '/games/' .. gameFileId .. '.lua', true)
 			end)
 			if suc and res and res ~= '404: Not Found' then
-				local path = 'Onyxv4/games/' .. gameFileId .. '.lua'
+				local path = 'aerov4/games/' .. gameFileId .. '.lua'
 				if not isfile(path) then
 					writefile(path, '--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.\n' .. res)
 				end
