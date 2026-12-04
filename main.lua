@@ -1,7 +1,7 @@
 repeat task.wait() until game:IsLoaded()
 if shared.vape then shared.vape:Uninject() end
 
-local LOADER_URL = "https://raw.githubusercontent.com/danielayobami903-stack/Onyxv4/main/downloader.lua" 
+local LOADER_URL = "https://raw.githubusercontent.com/OWNER/REPO/COMMIT/PATH" 
 local _initArgs = ...
 if type(_initArgs) ~= "table" then _initArgs = {} end
 shared.Onyxv4User = "little pussys"
@@ -73,7 +73,7 @@ local function downloadFile(path, func)
 		local success = false
 		for attempt = 1, 3 do
 			local suc, result = pcall(function()
-				return game:HttpGet('https://raw.githubusercontent.com/danielayobami903-stack/Onyxv4/main/downloader.lua' .. readfile('Onyxv4/profiles/commit.txt') .. '/' .. select(1, path:gsub('Onyxv4/', '')), true)
+				return game:HttpGet('https://raw.githubusercontent.com/OWNER/REPO/COMMIT/PATH' .. readfile('Onyxv4/profiles/commit.txt') .. '/' .. select(1, path:gsub('Onyxv4/', '')), true)
 			end)
 			if suc and result ~= '404: Not Found' then
 				res = result
