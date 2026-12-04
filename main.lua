@@ -94,7 +94,7 @@ local function downloadFile(path, func)
 end
 
 local function migrateProfiles()
-	if isfile('Onyxv4/profiles/migrated_placeid.txt') then return end
+	if isfile('Onyx4/profiles/migrated_placeid.txt') then return end
 
 	local oldId = tostring(game.GameId)
 	local newId = tostring(game.PlaceId)
@@ -194,13 +194,13 @@ end
 if not isfile('Onyxv4/profiles/gui.txt') then
 	writefile('Onyxv4/profiles/gui.txt', 'new')
 end
-local gui = readfile('Onyxv4/profiles/gui.txt')
+local gui = readfile('aerov4/profiles/gui.txt')
 
-if not isfolder('Onyxv4/assets/' .. gui) then
-	makefolder('Onyxv4/assets/' .. gui)
+if not isfolder('aerov4/assets/' .. gui) then
+	makefolder('aerov4/assets/' .. gui)
 end
 
-local guiSource = downloadFile('Onyxv4/guis/' .. gui .. '.lua')
+local guiSource = downloadFile('aerov4/guis/' .. gui .. '.lua')
 local guiFunc, guiErr = loadstring(guiSource, 'gui')
 if not guiFunc then
 	local errMsg = tostring(guiErr)
@@ -222,10 +222,10 @@ if not guiFunc then
 end
 vape = guiFunc()
 if not vape then
-	error('[Onyxv4] GUI returned nil file may be corrupted try deleting Onyxv4/guis/' .. gui .. '.lua and reinjecting.')
+	error('[Onyxv4] GUI returned nil file may be corrupted try deleting aerov4/guis/' .. gui .. '.lua and reinjecting.')
 end
 if not vape.Load then
-	if delfile then pcall(function() delfile('Onyxv4/guis/' .. gui .. '.lua') end) end
+	if delfile then pcall(function() delfile('aerov4/guis/' .. gui .. '.lua') end) end
 	error('[Onyxv4] gui file corrupted (missing load) reinject..')
 end
 if not vape.Init and not vape.Load then
