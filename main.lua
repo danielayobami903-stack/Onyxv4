@@ -1,10 +1,10 @@
 repeat task.wait() until game:IsLoaded()
 if shared.vape then shared.vape:Uninject() end
 
-local LOADER_URL = "https://raw.githubusercontent.com/wrealaero/aerov4/main/downloader.lua" 
+local LOADER_URL = "https://raw.githubusercontent.com/danielayobami903-stack/Onyxv4/main/downloader.lua" 
 local _initArgs = ...
 if type(_initArgs) ~= "table" then _initArgs = {} end
-shared.aerov4User = "little fuckers"
+shared.Onyxv4User = "little niggas"
 
 if identifyexecutor then
 	if table.find({'Wave', 'Seliware', 'Volt'}, ({identifyexecutor()})[1]) then
@@ -73,7 +73,7 @@ local function downloadFile(path, func)
 		local success = false
 		for attempt = 1, 3 do
 			local suc, result = pcall(function()
-				return game:HttpGet('https://raw.githubusercontent.com/wrealaero/aerov4/' .. readfile('aerov4/profiles/commit.txt') .. '/' .. select(1, path:gsub('aerov4/', '')), true)
+				return game:HttpGet('https://raw.githubusercontent.com/danielayobami903-stack/Onyxv4/' .. readfile('Onyxv4/profiles/commit.txt') .. '/' .. select(1, path:gsub('Onyxv4/', '')), true)
 			end)
 			if suc and result ~= '404: Not Found' then
 				res = result
@@ -94,13 +94,13 @@ local function downloadFile(path, func)
 end
 
 local function migrateProfiles()
-	if isfile('aerov4/profiles/migrated_placeid.txt') then return end
+	if isfile('Onyxv4/profiles/migrated_placeid.txt') then return end
 
 	local oldId = tostring(game.GameId)
 	local newId = tostring(game.PlaceId)
 
 	if oldId == newId then
-		pcall(writefile, 'aerov4/profiles/migrated_placeid.txt', 'done')
+		pcall(writefile, 'Onyxv4/profiles/migrated_placeid.txt', 'done')
 		return
 	end
 
@@ -115,8 +115,8 @@ local function migrateProfiles()
 		end
 	end
 
-	if isfolder('aerov4/profiles/premade') then
-		for _, path in ipairs(listfiles('aerov4/profiles/premade')) do
+	if isfolder('Onyxv4/profiles/premade') then
+		for _, path in ipairs(listfiles('Onyxv4/profiles/premade')) do
 			local name = path:gsub('\\', '/')
 			if name:sub(-#suffix) == suffix then
 				local newPath = name:sub(1, -#suffix - 1) .. newId .. '.txt'
@@ -127,7 +127,7 @@ local function migrateProfiles()
 		end
 	end
 
-	pcall(writefile, 'aerov4/profiles/migrated_placeid.txt', 'done')
+	pcall(writefile, 'Onyxv4/profiles/migrated_placeid.txt', 'done')
 end
 
 pcall(migrateProfiles)
@@ -135,7 +135,7 @@ pcall(migrateProfiles)
 local function finishLoading()
 	vape.Init = nil
 	if not vape.Load then
-		warn('[aerov4] vape.Load is nil skipping load')
+		warn('[Onyxv4] vape.Load is nil skipping load')
 		return
 	end
 	vape:Load()
