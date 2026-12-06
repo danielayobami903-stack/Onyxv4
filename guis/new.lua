@@ -1,4 +1,5 @@
 --This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.
+--This watermark is used to delete the file if its cached, remove it to make the file persist after vape updates.
 local mainapi = {
 	Categories = {},
 	GUIColor = {
@@ -4412,7 +4413,7 @@ function mainapi:CreateGUI()
 			toggle.Size = UDim2.new(1, 0, 0, 40)
 			toggle.BackgroundTransparency = 1
 			toggle.AutoButtonColor = false
-			toggle.Text = string.rep(' ', 33 * scale.Scale)..togglesettings.Name
+			toggle.Text = ''
 			toggle.TextXAlignment = Enum.TextXAlignment.Left
 			toggle.TextColor3 = color.Dark(uipallet.Text, 0.16)
 			toggle.TextSize = 14
@@ -4426,6 +4427,20 @@ function mainapi:CreateGUI()
 			icon.Image = togglesettings.Icon
 			icon.ImageColor3 = uipallet.Text
 			icon.Parent = toggle
+
+			local nameX = togglesettings.Position.X.Offset + togglesettings.Size.X.Offset + 12
+			local nameLabel = Instance.new('TextLabel')
+			nameLabel.Name = 'OverlayName'
+			nameLabel.Position = UDim2.fromOffset(nameX, 0)
+			nameLabel.Size = UDim2.new(1, -(nameX + 40), 1, 0)
+			nameLabel.BackgroundTransparency = 1
+			nameLabel.Text = togglesettings.Name:lower()
+			nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+			nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+			nameLabel.TextColor3 = toggle.TextColor3
+			nameLabel.TextSize = toggle.TextSize
+			nameLabel.FontFace = uipallet.Font
+			nameLabel.Parent = toggle
 			local knob = Instance.new('Frame')
 			knob.Name = 'Knob'
 			knob.Size = UDim2.fromOffset(22, 12)
@@ -4455,9 +4470,7 @@ function mainapi:CreateGUI()
 				safecall(togglesettings.Function, self.Enabled)
 			end
 
-			scale:GetPropertyChangedSignal('Scale'):Connect(function()
-				toggle.Text = string.rep(' ', 33 * scale.Scale)..togglesettings.Name
-			end)
+
 			toggle.MouseEnter:Connect(function()
 				hovered = true
 				if not toggleapi.Enabled then
@@ -4526,8 +4539,8 @@ function mainapi:CreateGUI()
 			if mainapi.ThreadFix then
 				setthreadidentity(8)
 			end
-			window.Size = UDim2.fromOffset(220, math.min(37 + windowlist.AbsoluteContentSize.Y / scale.Scale, 605))
-			childrentoggle.Size = UDim2.fromOffset(220, window.Size.Y.Offset - 5)
+			window.Size = UDim2.fromOffset(220, math.min(38 + windowlist.AbsoluteContentSize.Y / scale.Scale, 605))
+			childrentoggle.Size = UDim2.fromOffset(220, window.Size.Y.Offset - 38)
 		end)
 
 		mainapi.Overlays = optionapi
@@ -6262,7 +6275,7 @@ function mainapi:CreateOverlay(categorysettings)
 		Button = self.Overlays:CreateToggle({
 			Name = categorysettings.Name,
 			Function = function(callback)
-				window.Visible = callback and (clickgui.Visible or categoryapi.Pinned)
+				categoryapi:Update()
 				if not callback then
 					for _, v in categoryapi.Connections do
 						v:Disconnect()
@@ -6285,7 +6298,11 @@ function mainapi:CreateOverlay(categorysettings)
 	window = Instance.new('TextButton')
 	window.Name = categorysettings.Name..'Overlay'
 	window.Size = UDim2.fromOffset(categorysettings.CategorySize or 220, 41)
-	window.Position = UDim2.fromOffset(240, 46)
+	local availableWidth = scaledgui.AbsoluteSize.X / scale.Scale
+	local startX = math.clamp(availableWidth - 240, 0, 240)
+	local columns = math.max(1, math.floor((availableWidth - startX + 20) / 260))
+	local index = categoryapi.Button.Index
+	window.Position = UDim2.fromOffset(startX + (index % columns) * 260, 46 + math.floor(index / columns) * 60)
 	window.BackgroundColor3 = uipallet.Main
 	window.AutoButtonColor = false
 	window.Visible = false
@@ -6304,10 +6321,12 @@ function mainapi:CreateOverlay(categorysettings)
 	icon.Parent = window
 	local title = Instance.new('TextLabel')
 	title.Name = 'Title'
-	title.Size = UDim2.new(1, -32, 0, 41)
-	title.Position = UDim2.fromOffset(math.abs(title.Size.X.Offset), 0)
+	local titleX = 12 + categorysettings.Size.X.Offset + 12
+	title.Size = UDim2.new(1, -(titleX + 58), 0, 41)
+	title.Position = UDim2.fromOffset(titleX, 0)
 	title.BackgroundTransparency = 1
-	title.Text = categorysettings.Name
+	title.Text = categorysettings.Name:lower()
+	title.TextTruncate = Enum.TextTruncate.AtEnd
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextColor3 = uipallet.Text
 	title.TextSize = 13
@@ -6375,15 +6394,19 @@ function mainapi:CreateOverlay(categorysettings)
 	function categoryapi:Pin()
 		self.Pinned = not self.Pinned
 		pin.ImageColor3 = self.Pinned and uipallet.Text or color.Dark(uipallet.Text, 0.43)
+		self:Update()
 	end
 
 	function categoryapi:Update()
-		window.Visible = self.Button.Enabled and (clickgui.Visible or self.Pinned)
-		if self.Expanded then
+		local isOpen = clickgui.Visible
+		window.Visible = self.Button.Enabled and (isOpen or self.Pinned)
+
+		if self.Expanded and (not isOpen or not self.Button.Enabled) then
 			self:Expand()
 		end
-		if clickgui.Visible then
-			window.Size = UDim2.fromOffset(window.Size.X.Offset, 41)
+
+		if isOpen then
+			window.Size = UDim2.fromOffset(window.Size.X.Offset, self.Expanded and math.min(41 + windowlist.AbsoluteContentSize.Y / scale.Scale, 601) or 41)
 			window.BackgroundTransparency = 0
 			blur.Visible = true
 			icon.Visible = true
@@ -8235,7 +8258,6 @@ function mainapi:Load(skipgui, profile)
 		end
 	end
 
-	self:UpdateTextGUI(true)
 	gui.Enabled = true
 
 	if self.Downloader then
@@ -8254,6 +8276,7 @@ function mainapi:Load(skipgui, profile)
 
 	self.Loaded = true
 	self.Loading = false
+	self:UpdateTextGUI(true)
 	self:CreateNotification('Profiles', "<font color='#FFFFFF'>"..self.Profile.."</font> profile loaded", 3)
 	self.Categories.Main.Options.Bind:SetBind(self.Keybind)
 	if inputService.TouchEnabled and #self.Keybind == 1 and self.Keybind[1] == 'RightShift' then
@@ -9891,12 +9914,12 @@ local VapeTextScale = Instance.new('UIScale')
 VapeTextScale.Parent = textgui.Children
 textgui:CreateSlider({
 	Name = 'Scale',
-	Min = 0,
+	Min = 0.1,
 	Max = 2,
 	Decimal = 10,
 	Default = 1,
 	Function = function(val)
-		VapeTextScale.Scale = val
+		VapeTextScale.Scale = math.clamp(val, 0.1, 2)
 		mainapi:UpdateTextGUI()
 	end
 })
