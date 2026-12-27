@@ -9310,6 +9310,8 @@ run(function()
 				if other and other.Enabled then other:Toggle() end
 			end
 			table.clear(hitTimes)
+			table.clear(hitIntervals)
+			lastObservedHitAt = nil
 			core.setSwingBuffer(true)
 
 			-- two sends per hit on a steady beat. the second send of each pair is the one the server accepts,
@@ -9460,8 +9462,10 @@ run(function()
 				if not root then return end
 
 				if TimingLog.Enabled and os.clock() - stats.printed >= 1 then
-					warn(string.format('[killauraV5] sends %d  landed %d  on beat %d  missed %d  beat %.1f ms  hits in last 10s %d', stats.sends, stats.landed, stats.fast, stats.missed, beat * 1000, hitsLast10()))
-					stats.sends, stats.landed, stats.fast, stats.missed, stats.printed = 0, 0, 0, 0, os.clock()
+					local observed = getObservedTimingStats()
+					local observedText = observed and string.format(' observed avg %.1f ms  jitter %.1f ms  min %.1f ms  max %.1f ms', observed.average, observed.jitter, observed.minimum, observed.maximum) or ' observed intervals: waiting for events'
+					warn(string.format('[killauraV5] events %d  observed hits/10s %d%s', observed and observed.count or 0, hitsLast10(), observedText))
+					stats.printed = os.clock()
 				end
 
 				local weapon, meta = getWeapon()
