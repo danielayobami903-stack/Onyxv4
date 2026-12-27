@@ -7959,72 +7959,22 @@ run(function()
 
 	local AttackRemote3
 	local lastRemoteTry3 = 0
-	-- Diagnostic-only event timing. This never changes attack scheduling.
 	local hitTimes = {}
-	local hitIntervals = {}
-	local lastObservedHitAt
-
-	local function pruneTimingSamples(now)
-		while hitTimes[1] and now - hitTimes[1] > 10 do
-			table.remove(hitTimes, 1)
-		end
-		while hitIntervals[1] and now - hitIntervals[1].at > 10 do
-			table.remove(hitIntervals, 1)
-		end
-	end
 
 	local function noteHit()
-		local now = os.clock()
-		if lastObservedHitAt then
-			table.insert(hitIntervals, {
-				at = now,
-				ms = (now - lastObservedHitAt) * 1000
-			})
-		end
-		lastObservedHitAt = now
+		local now = tick()
 		table.insert(hitTimes, now)
-		pruneTimingSamples(now)
-		while #hitIntervals > 100 do
-			table.remove(hitIntervals, 1)
+		while hitTimes[1] and now - hitTimes[1] > 10 do
+			table.remove(hitTimes, 1)
 		end
 	end
 
 	local function hitsLast10()
-		local now = os.clock()
-		pruneTimingSamples(now)
+		local now = tick()
+		while hitTimes[1] and now - hitTimes[1] > 10 do
+			table.remove(hitTimes, 1)
+		end
 		return #hitTimes
-	end
-
-	local function getObservedTimingStats()
-		local now = os.clock()
-		pruneTimingSamples(now)
-		local count = #hitIntervals
-		if count == 0 then return nil end
-
-		local total = 0
-		local minimum = math.huge
-		local maximum = 0
-		for _, sample in ipairs(hitIntervals) do
-			local value = sample.ms
-			total += value
-			minimum = math.min(minimum, value)
-			maximum = math.max(maximum, value)
-		end
-
-		local average = total / count
-		local variance = 0
-		for _, sample in ipairs(hitIntervals) do
-			local difference = sample.ms - average
-			variance += difference * difference
-		end
-
-		return {
-			count = count,
-			average = average,
-			minimum = minimum,
-			maximum = maximum,
-			jitter = math.sqrt(variance / count)
-		}
 	end
 
 	local function fetchRemote()
@@ -9223,22 +9173,51 @@ run(function()
 	local REACH = 14.399
 	local remote5
 	local lastRemoteTry5 = 0
+	-- Diagnostic-only event timing; does not alter attack scheduling.
 	local hitTimes = {}
+	local hitIntervals = {}
+	local lastObservedHitAt
+
+	local function pruneTimingSamples(now)
+		while hitTimes[1] and now - hitTimes[1] > 10 do table.remove(hitTimes, 1) end
+		while hitIntervals[1] and now - hitIntervals[1].at > 10 do table.remove(hitIntervals, 1) end
+	end
 
 	local function noteHit()
-		local now = tick()
-		table.insert(hitTimes, now)
-		while hitTimes[1] and now - hitTimes[1] > 10 do
-			table.remove(hitTimes, 1)
+		local now = os.clock()
+		if lastObservedHitAt then
+			table.insert(hitIntervals, {at = now, ms = (now - lastObservedHitAt) * 1000})
 		end
+		lastObservedHitAt = now
+		table.insert(hitTimes, now)
+		pruneTimingSamples(now)
+		while #hitIntervals > 100 do table.remove(hitIntervals, 1) end
 	end
 
 	local function hitsLast10()
-		local now = tick()
-		while hitTimes[1] and now - hitTimes[1] > 10 do
-			table.remove(hitTimes, 1)
-		end
+		local now = os.clock()
+		pruneTimingSamples(now)
 		return #hitTimes
+	end
+
+	local function getObservedTimingStats()
+		local now = os.clock()
+		pruneTimingSamples(now)
+		local count = #hitIntervals
+		if count == 0 then return nil end
+		local total, minimum, maximum = 0, math.huge, 0
+		for _, sample in ipairs(hitIntervals) do
+			total += sample.ms
+			minimum = math.min(minimum, sample.ms)
+			maximum = math.max(maximum, sample.ms)
+		end
+		local average = total / count
+		local variance = 0
+		for _, sample in ipairs(hitIntervals) do
+			local difference = sample.ms - average
+			variance += difference * difference
+		end
+		return {count = count, average = average, minimum = minimum, maximum = maximum, jitter = math.sqrt(variance / count)}
 	end
 
 	local function fetchRemote5()
