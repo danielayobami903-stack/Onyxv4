@@ -9152,6 +9152,223 @@ run(function()
 end)
 
 run(function()
+	local KillAuraV5
+	local TimingMode
+	local CustomInterval
+	local TimingOffset
+	local FastStart
+	local SwingAnim
+	local ShowHits
+	local TimingLog
+
+	local hitTimes = {}
+	local lastHitByVictim = setmetatable({}, {__mode = 'k'})
+	local WINDOW = 10
+	local MAX_SAMPLES = 32
+
+	local function pruneHits(now)
+		while hitTimes[1] and now - hitTimes[1] > WINDOW do
+			table.remove(hitTimes, 1)
+		end
+		while #hitTimes > MAX_SAMPLES do
+			table.remove(hitTimes, 1)
+		end
+	end
+
+	local function recordHit(damage)
+		local victim = damage.entityInstance
+		local stamp = victim and victim:GetAttribute('LastDamageTakenTime')
+		local now = type(stamp) == 'number' and stamp or workspace:GetServerTimeNow()
+		if victim then
+			local previous = lastHitByVictim[victim]
+			if previous and now <= previous + 0.001 then return end
+			lastHitByVictim[victim] = now
+		end
+		table.insert(hitTimes, now)
+		pruneHits(now)
+	end
+
+	local function getHitStats()
+		local now = workspace:GetServerTimeNow()
+		pruneHits(now)
+		local gaps, total = {}, 0
+		for index = 2, #hitTimes do
+			local gap = hitTimes[index] - hitTimes[index - 1]
+			if gap > 0 and gap < 2 then
+				table.insert(gaps, gap)
+				total += gap
+			end
+		end
+		table.sort(gaps)
+		local count = #gaps
+		return {
+			Hits = #hitTimes,
+			Average = count > 0 and total / count or 0,
+			Median = count > 0 and gaps[math.floor((count + 1) / 2)] or 0,
+			Samples = count
+		}
+	end
+
+	local function getInterval(core)
+		local blade, info = core.getAttackData()
+		local base = blade and info and core.getAttackDelay(info) or 0.296
+		if type(base) ~= 'number' or base <= 0 then base = 0.296 end
+		local interval = base
+		if TimingMode.Value == 'Custom' then
+			interval = CustomInterval.Value / 1000
+		elseif TimingMode.Value == 'Adaptive' then
+			local hits = getHitStats()
+			if hits.Samples >= 3 and hits.Median > base then
+				interval = math.max(base, hits.Median * 0.98)
+			end
+		end
+		interval = math.clamp(interval + TimingOffset.Value / 1000, 0.06, 0.6)
+		return interval, blade, info
+	end
+
+	KillAuraV5 = vape.Categories.Blatant:CreateModule({
+		Name = 'KillAuraV5',
+		Tooltip = 'Independent hit-timing rewrite with weapon, custom and adaptive timing modes.',
+		Function = function(callback)
+			if not callback then
+				if store.kaV2 and store.kaV2.setSwingBuffer then
+					store.kaV2.setSwingBuffer(false)
+				end
+				store.KillauraTarget = nil
+				Attacking = false
+				getgenv().Attacking = false
+				return
+			end
+
+			local core = store.kaV2
+			if not core then
+				notif('KillAuraV5', 'Killaura core is not loaded', 4)
+				KillAuraV5:Toggle()
+				return
+			end
+
+			for _, name in {'Killaura', 'KillAuraV2', 'KillAuraV3', 'KillAuraV4'} do
+				local other = vape.Modules[name]
+				if other and other.Enabled then other:Toggle() end
+			end
+
+			table.clear(hitTimes)
+			table.clear(lastHitByVictim)
+			local damageEvent = vapeEvents and vapeEvents.EntityDamageEvent
+			if not damageEvent then
+				notif('KillAuraV5', 'Damage event is unavailable', 4)
+				KillAuraV5:Toggle()
+				return
+			end
+
+			KillAuraV5:Clean(damageEvent.Event:Connect(function(damage)
+				if type(damage) ~= 'table' then return end
+				local attacker = damage.fromEntity
+				local character = lplr.Character
+				if (attacker == character or attacker == lplr)
+					and damage.entityInstance
+					and damage.entityInstance ~= character
+					and (damage.damageType == nil or damage.damageType == 0) then
+					recordHit(damage)
+				end
+			end))
+
+			local nextSend = workspace:GetServerTimeNow()
+			local lastSend = 0
+			local stats = {Attempts = 0, Accepted = 0, Errors = 0, LastLog = os.clock()}
+
+			repeat
+				local now = workspace:GetServerTimeNow()
+				local interval, blade, info = getInterval(core)
+				if FastStart.Enabled and lastSend > 0 and now - lastSend > 0.6 then
+					nextSend = now
+				end
+
+				if now >= nextSend then
+					stats.Attempts += 1
+					local ok, sent = pcall(core.attempt)
+					if not ok then
+						stats.Errors += 1
+					elseif sent then
+						stats.Accepted += 1
+						lastSend = now
+						nextSend = now + interval
+						if SwingAnim.Enabled and blade and info then
+							pcall(core.visual, blade, info)
+						end
+					end
+				end
+
+				if TimingLog.Enabled and os.clock() - stats.LastLog >= 1 then
+					local hits = getHitStats()
+					warn(string.format(
+						'[killauraV5] attempts %d | accepted %d | errors %d | interval %.1fms | hits %d | avg gap %.1fms',
+						stats.Attempts, stats.Accepted, stats.Errors,
+						interval * 1000, hits.Hits, hits.Average * 1000
+					))
+					stats.Attempts, stats.Accepted, stats.Errors = 0, 0, 0
+					stats.LastLog = os.clock()
+				end
+
+				if now < nextSend then
+					task.wait(math.min(nextSend - now, 1 / 60))
+				else
+					runService.Heartbeat:Wait()
+				end
+			until not KillAuraV5.Enabled
+		end
+	})
+
+	KillAuraV5.ExtraText = function()
+		if not (ShowHits and ShowHits.Enabled) then return '' end
+		local hits = getHitStats().Hits
+		return hits > 0 and string.format('%dh', hits) or ''
+	end
+
+	TimingMode = KillAuraV5:CreateDropdown({
+		Name = 'Timing mode',
+		List = {'Weapon', 'Custom', 'Adaptive'},
+		Default = 'Weapon',
+		Tooltip = 'Weapon uses item attack delay. Custom uses a fixed interval. Adaptive backs off when confirmed hit gaps are slower.'
+	})
+	CustomInterval = KillAuraV5:CreateSlider({
+		Name = 'Custom interval',
+		Min = 60,
+		Max = 400,
+		Default = 145.8,
+		Decimal = 10,
+		Suffix = ' ms'
+	})
+	TimingOffset = KillAuraV5:CreateSlider({
+		Name = 'Timing offset',
+		Min = -30,
+		Max = 50,
+		Default = 0,
+		Decimal = 10,
+		Suffix = ' ms',
+		Tooltip = 'Small timing adjustment applied after the selected timing mode.'
+	})
+	FastStart = KillAuraV5:CreateToggle({
+		Name = 'Fast start',
+		Default = true,
+		Tooltip = 'Resets the timer after a long pause so the next attempt is not delayed.'
+	})
+	SwingAnim = KillAuraV5:CreateToggle({
+		Name = 'Swing animation',
+		Default = true
+	})
+	ShowHits = KillAuraV5:CreateToggle({
+		Name = 'Show hits',
+		Default = true,
+		Tooltip = 'Displays confirmed melee hits from the last 10 seconds.'
+	})
+	TimingLog = KillAuraV5:CreateToggle({
+		Name = 'Timing log',
+		Tooltip = 'Prints timing mode, interval, attempts, errors and confirmed hit gaps once per second.'
+	})
+end)
+
+run(function()
 	local AutoShoot
 	local ShootTargets
 	local ShootList
