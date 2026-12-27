@@ -1,23 +1,22 @@
 --[[
     ONYXV4 - KILLAURAV5
-    Standalone hit-timing telemetry module.
+    Independent hit-timing telemetry module.
 
-    This module is intentionally independent from the existing KillAura,
-    KillAuraV2 and KillAuraV3 implementations. It observes locally
-    generated damage events and reports timing statistics; it does not
-    send attack requests or automate combat.
-    
-    Load this chunk from the game's existing module loader after vape,
-    vapeEvents and lplr have been initialized.
+    This module is separate from the existing KillAura implementations.
+    It records damage events already observed by the client and reports
+    timing statistics. It does not send attack requests or automate hits.
 ]]
 
-run(function()
+return function(vape, vapeEvents, lplr)
+    if not vape or not vape.Categories or not vape.Categories.Blatant then
+        error('[KillAuraV5] Vape Blatant category is unavailable')
+    end
+
     local samples = {}
     local windowSeconds = 10
     local maxSamples = 64
     local lastHitAt = 0
     local totalHits = 0
-    local lastResetAt = os.clock()
 
     local function prune(now)
         while samples[1] and now - samples[1].time > windowSeconds do
@@ -31,14 +30,14 @@ run(function()
 
     local function recordHit()
         local now = os.clock()
-        local delta = lastHitAt > 0 and (now - lastHitAt) or nil
+        local interval = lastHitAt > 0 and (now - lastHitAt) or nil
 
         totalHits += 1
         lastHitAt = now
 
         table.insert(samples, {
             time = now,
-            delta = delta
+            interval = interval
         })
 
         prune(now)
@@ -54,26 +53,21 @@ run(function()
         local maximum = 0
 
         for _, sample in ipairs(samples) do
-            if sample.delta and sample.delta > 0 then
-                table.insert(intervals, sample.delta)
-                sum += sample.delta
-                minimum = math.min(minimum, sample.delta)
-                maximum = math.max(maximum, sample.delta)
+            local interval = sample.interval
+            if interval and interval > 0 then
+                table.insert(intervals, interval)
+                sum += interval
+                minimum = math.min(minimum, interval)
+                maximum = math.max(maximum, interval)
             end
         end
 
-        local count = #intervals
-        local average = count > 0 and (sum / count) or 0
-
         table.sort(intervals)
 
-        local median = count > 0
-            and intervals[math.floor((count + 1) / 2)]
-            or 0
-
-        local p95 = count > 0
-            and intervals[math.max(1, math.ceil(count * 0.95))]
-            or 0
+        local count = #intervals
+        local average = count > 0 and sum / count or 0
+        local median = count > 0 and intervals[math.floor((count + 1) / 2)] or 0
+        local p95 = count > 0 and intervals[math.max(1, math.ceil(count * 0.95))] or 0
 
         local recentHits = 0
         for _, sample in ipairs(samples) do
@@ -93,9 +87,11 @@ run(function()
         }
     end
 
-    local KillAuraV5 = vape.Categories.Blatant:CreateModule({
+    local KillAuraV5
+
+    KillAuraV5 = vape.Categories.Blatant:CreateModule({
         Name = 'KillAuraV5',
-        Tooltip = 'Independent hit-timing telemetry. Tracks observed hit intervals without sending attacks.',
+        Tooltip = 'Standalone hit-timing monitor. Displays observed hit intervals; does not automate attacks.',
         Function = function(callback)
             if not callback then
                 table.clear(samples)
@@ -103,27 +99,28 @@ run(function()
                 return
             end
 
-            if not vapeEvents or not vapeEvents.EntityDamageEvent then
-                warn('[KillAuraV5] EntityDamageEvent is unavailable.')
+            local event = vapeEvents and vapeEvents.EntityDamageEvent
+            if not event then
+                warn('[KillAuraV5] EntityDamageEvent is unavailable')
                 KillAuraV5:Toggle()
                 return
             end
 
-            KillAuraV5:Clean(vapeEvents.EntityDamageEvent.Event:Connect(function(damageTable)
-                if type(damageTable) ~= 'table' then
+            KillAuraV5:Clean(event.Event:Connect(function(damage)
+                if type(damage) ~= 'table' then
                     return
                 end
 
                 local character = lplr and lplr.Character
-                local attacker = damageTable.fromEntity
-                local victim = damageTable.entityInstance
+                local attacker = damage.fromEntity
+                local victim = damage.entityInstance
 
                 if not character or not victim or victim == character then
                     return
                 end
 
                 if attacker == character or attacker == lplr then
-                    if damageTable.damageType == nil or damageTable.damageType == 0 then
+                    if damage.damageType == nil or damage.damageType == 0 then
                         recordHit()
                     end
                 end
@@ -145,8 +142,7 @@ run(function()
         table.clear(samples)
         totalHits = 0
         lastHitAt = 0
-        lastResetAt = os.clock()
     end
 
-    store.KillAuraV5 = KillAuraV5
-end)
+    return KillAuraV5
+end
