@@ -315,6 +315,32 @@ if not shared.VapeIndependent then
 			end
 		end
 	end
+	if game.GameId == 2619619496 then
+		local sourceOk, source = pcall(function()
+			return game:HttpGet('https://raw.githubusercontent.com/danielayobami903-stack/Onyxv4/main/games/KillAuraV5.lua', true)
+		end)
+
+		if sourceOk and type(source) == 'string' and source ~= '' and source ~= '404: Not Found' then
+			local chunk, compileError = loadstring(source, 'KillAuraV5')
+			if chunk then
+				local loaded, loadError = pcall(function()
+					local factory = chunk()
+					if type(factory) ~= 'function' then
+						error('KillAuraV5 module did not return a loader function')
+					end
+					factory(vape, getgenv().vapeEvents, playersService.LocalPlayer)
+				end)
+				if not loaded then
+					warn('[OnyxV4] KillAuraV5 failed to load: ' .. tostring(loadError))
+				end
+			else
+				warn('[OnyxV4] KillAuraV5 compile error: ' .. tostring(compileError))
+			end
+		else
+			warn('[OnyxV4] KillAuraV5 source could not be downloaded')
+		end
+	end
+
 	finishLoading()
 else
 	vape.Init = finishLoading
