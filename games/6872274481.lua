@@ -8802,13 +8802,24 @@ run(function()
 	local TimingLog
 	local SendGap
 	local Tuning
+	local Sticky
 
 	local TICK = 1 / 60
 	local REACH = 14.399
 	local remote4
-	local realFloor
 	local lastRemoteTry = 0
+	local realFloor
 	local hitTimes = {}
+	local runToken = 0
+	local OTHER_AURAS = {'Killaura', 'KillAuraV2', 'KillAuraV3', 'KillAuraV5'}
+
+	local function otherAuraOn()
+		for _, name in OTHER_AURAS do
+			local other = vape.Modules[name]
+			if other and other.Enabled then return true end
+		end
+		return false
+	end
 
 	local function noteHit()
 		local now = tick()
@@ -8827,8 +8838,9 @@ run(function()
 	end
 
 	local function fetchRemote()
-		local _remotes = getgenv().remotes or remotes
+		remote4 = nil
 		pcall(function()
+			local _remotes = getgenv().remotes or remotes
 			local wrapper = bedwars.Client:Get(_remotes.AttackEntity)
 			remote4 = wrapper.instance
 			pcall(function()
@@ -8853,11 +8865,18 @@ run(function()
 		local casting = lplr:GetAttribute('IsCasting')
 		if casting == true then return nil, 'casting' end
 		if bedwars.SwordController and bedwars.SwordController.disableSwingState then return nil, 'swing state disabled' end
-		local stunned = lplr.Character and lplr.Character:GetAttribute('StunnedUntilTime')
+		local character = lplr.Character
+		local stunned = character and character:GetAttribute('StunnedUntilTime')
 		if stunned and stunned > workspace:GetServerTimeNow() then return nil, 'stunned' end
 		if GuiCheck.Enabled then
-			if bedwars.AppController:isLayerOpen(bedwars.UILayers.MAIN) then return nil, 'gui open' end
-			if vape.IsGuiOpen and vape:IsGuiOpen() then return nil, 'gui open' end
+			local ok, open = pcall(function()
+				return bedwars.AppController:isLayerOpen(bedwars.UILayers.MAIN)
+			end)
+			if ok and open then return nil, 'gui open' end
+			local guiOk, guiOpen = pcall(function()
+				return vape.IsGuiOpen and vape:IsGuiOpen() and true or false
+			end)
+			if guiOk and guiOpen then return nil, 'gui open' end
 		end
 		local weapon = store.hand
 		if not weapon or not weapon.tool or not isMelee(weapon.tool.Name) then
@@ -8892,8 +8911,9 @@ run(function()
 		local view = camera and flat(camera.CFrame.LookVector, body) or body
 		local halfCos = math.cos(math.rad(MaxAngle.Value) / 2)
 		for _, ent in list do
-			if (ent.RootPart.Position - root.Position).Magnitude <= AttackRange.Value + 0.5 then
-				local toward = flat(ent.RootPart.Position - root.Position, nil)
+			local entRoot = ent.RootPart
+			if entRoot and (entRoot.Position - root.Position).Magnitude <= AttackRange.Value + 0.5 then
+				local toward = flat(entRoot.Position - root.Position, nil)
 				if MaxAngle.Value >= 360 or not toward or view:Dot(toward) >= halfCos or body:Dot(toward) >= halfCos then
 					table.insert(kept, ent)
 				end
@@ -8905,11 +8925,14 @@ run(function()
 	KillAuraV4 = vape.Categories.Blatant:CreateModule({
 		Name = 'KillAuraV4',
 		Function = function(callback)
+			runToken += 1
+			local token = runToken
 			if not callback then
 				store.KillauraTarget = nil
 				Attacking = false
 				getgenv().Attacking = false
-				if store.kaV2 and store.kaV2.setSwingBuffer then store.kaV2.setSwingBuffer(false) end
+				-- a module that replaced this one sets the swing buffer in the same toggle; leave it on
+				if not otherAuraOn() and store.kaV2 and store.kaV2.setSwingBuffer then store.kaV2.setSwingBuffer(false) end
 				return
 			end
 			local core = store.kaV2
@@ -8918,7 +8941,7 @@ run(function()
 				KillAuraV4:Toggle()
 				return
 			end
-			for _, name in {'Killaura', 'KillAuraV2', 'KillAuraV3'} do
+			for _, name in OTHER_AURAS do
 				local other = vape.Modules[name]
 				if other and other.Enabled then other:Toggle() end
 			end
@@ -8931,44 +8954,70 @@ run(function()
 			local beat = SendGap.Value / 1000
 			local curMin = 0.1417
 			local nextSend, lastSent = 0, 0
-			local lastStamp, lastLanded
 			local cleanStreak = 0
-			local function maxBeat()
-				return SendGap.Value / 1000 + 0.008
-			end
 			local frame = TICK
 			local stats = {sends = 0, landed = 0, fast = 0, missed = 0, printed = os.clock()}
 			local gapSum, gapCount = 0, 0
+			local reachable = {}
+
+			-- damage stamps are kept per victim: with more than one target a single stamp mixes hits from
+			-- different players and makes the tuning read gaps that never happened
+			local victimStamp = setmetatable({}, {__mode = 'k'})
+			local lastLead, lastLeadStamp, lastLanded
 
 			local function ticksFor(speed)
 				return math.max(math.floor(speed * 0.95 / TICK + 0.5), 1)
 			end
 
+			local function maxBeat()
+				return math.max(SendGap.Value / 1000 + 0.008, curMin)
+			end
+
+			local function setLead(ent)
+				if ent == lastLead then return end
+				lastLead = ent
+				lastLeadStamp = ent and victimStamp[ent] or nil
+			end
+
+			local function clearTarget()
+				setLead(nil)
+				lastLeadStamp = nil
+				store.KillauraTarget = nil
+				Attacking = false
+				getgenv().Attacking = false
+			end
+
 			local function landed(victim)
-				local stamp = victim and victim:GetAttribute('LastDamageTakenTime')
+				if not victim then return end
+				local stamp = victim:GetAttribute('LastDamageTakenTime')
 				local at = type(stamp) == 'number' and stamp or workspace:GetServerTimeNow()
-				if lastStamp and at <= lastStamp + 0.001 then return end
+				local previous = victimStamp[victim]
+				if previous and at <= previous + 0.001 then return end
+				victimStamp[victim] = at
 				stats.landed += 1
-				lastLanded = os.clock()
-				if lastStamp and at - lastStamp < 0.6 then
-					gapSum, gapCount = gapSum + (at - lastStamp), gapCount + 1
-				end
-				if lastStamp and at - lastStamp < 0.6 and Tuning.Enabled ~= false then
-					local ratio = (at - lastStamp) / beat
-					if ratio < 2.5 then
-						stats.fast += 1
-						cleanStreak += 1
-						if cleanStreak >= 3 then
-							cleanStreak = 0
-							beat = math.max(beat - 0.00015, curMin)
+				-- only the lead target's chain feeds the tuning
+				if victim == lastLead then
+					if lastLeadStamp and at - lastLeadStamp < 0.6 then
+						gapSum, gapCount = gapSum + (at - lastLeadStamp), gapCount + 1
+						if Tuning.Enabled ~= false then
+							local ratio = (at - lastLeadStamp) / beat
+							if ratio < 2.5 then
+								stats.fast += 1
+								cleanStreak += 1
+								if cleanStreak >= 3 then
+									cleanStreak = 0
+									beat = math.max(beat - 0.00015, curMin)
+								end
+							elseif ratio < 3.5 then
+								stats.missed += 1
+								cleanStreak = 0
+								beat = math.min(beat + 0.0015, maxBeat())
+							end
 						end
-					elseif ratio < 3.5 then
-						stats.missed += 1
-						cleanStreak = 0
-						beat = math.min(beat + 0.0015, maxBeat())
 					end
+					lastLeadStamp = at
+					lastLanded = os.clock()
 				end
-				lastStamp = at
 			end
 
 			KillAuraV4:Clean(vapeEvents.EntityDamageEvent.Event:Connect(function(damageTable)
@@ -8984,6 +9033,9 @@ run(function()
 			end))
 
 			local function send(weapon, ent, rootPos)
+				if remote4 and typeof(remote4) == 'Instance' and not remote4.Parent then
+					remote4 = nil
+				end
 				if not remote4 then
 					local now = tick()
 					if now - lastRemoteTry < 1 then return false end
@@ -8991,9 +9043,13 @@ run(function()
 					if not fetchRemote() then return false end
 				end
 				local model = ent.Character
-				local targetPos = ent.RootPart.Position
+				local entRoot = ent.RootPart
+				if not model or not entRoot then return false end
+				local targetPos = entRoot.Position
 				local delta = (targetPos - rootPos).Magnitude
-				if not model or delta < 0.01 then return false end
+				if delta < 0.01 or delta > AttackRange.Value + 1 then return false end
+				local humanoid = model:FindFirstChildOfClass('Humanoid')
+				if humanoid and humanoid.Health <= 0 then return false end
 				local dir = CFrame.lookAt(rootPos, targetPos).LookVector
 				local selfReport = rootPos + dir * math.max(delta - REACH, 0)
 				local inst = weapon.tool
@@ -9003,27 +9059,37 @@ run(function()
 					local found = mineInv and mineInv:FindFirstChild(weapon.tool.Name)
 					if found then inst = found end
 				end)
-				remote4:FireServer({
-					weapon = inst,
-					chargedAttack = {chargeRatio = 0},
-					entityInstance = model,
-					validate = {
-						raycast = {
-							cameraPosition = {value = selfReport},
-							cursorDirection = {value = dir}
-						},
-						targetPosition = {value = targetPos},
-						selfPosition = {value = selfReport}
-					}
-				})
-				return true
+				local ok = pcall(function()
+					remote4:FireServer({
+						weapon = inst,
+						chargedAttack = {chargeRatio = 0},
+						entityInstance = model,
+						validate = {
+							raycast = {
+								cameraPosition = {value = selfReport},
+								cursorDirection = {value = dir}
+							},
+							targetPosition = {value = targetPos},
+							selfPosition = {value = selfReport}
+						}
+					})
+				end)
+				-- a remote that throws is treated as gone, so the next send refetches it
+				if not ok then remote4 = nil end
+				return ok
 			end
 
-			local function strike(root, weapon, meta, reachable)
+			local function strike(root, weapon, meta)
 				local base = (type(meta.sword.attackSpeed) == 'number' and meta.sword.attackSpeed > 0) and meta.sword.attackSpeed or 0.3
 				local speed = base * core.furyMultiplier()
 				curMin = realFloor or (ticksFor(speed) * TICK / 2)
-				if beat < curMin then beat = curMin end
+				-- follow the sliders while on: self tuning only moves the beat inside the allowed range
+				local ceiling = maxBeat()
+				if Tuning.Enabled ~= false then
+					beat = math.clamp(beat, curMin, ceiling)
+				else
+					beat = math.clamp(SendGap.Value / 1000, curMin, ceiling)
+				end
 				local now = os.clock()
 				if nextSend == 0 or now - lastSent > 0.35 then
 					nextSend = now
@@ -9040,6 +9106,8 @@ run(function()
 						return
 					end
 				end
+				-- a toggle during the wait must not fire an attack
+				if not KillAuraV4.Enabled or token ~= runToken then return end
 				local rootPos = root.Position
 				local sent = 0
 				for index = 1, math.min(MaxTargets.Value, #reachable) do
@@ -9060,21 +9128,26 @@ run(function()
 				end
 			end
 
-			KillAuraV4:Clean(runService.Heartbeat:Connect(function(dt)
-				for _, name in {'Killaura', 'KillAuraV2', 'KillAuraV3'} do
-					local other = vape.Modules[name]
-					if other and other.Enabled then
-						KillAuraV4:Toggle()
-						return
-					end
+			-- the send clock runs in its own loop: the short spin that lands a send on time then only
+			-- stalls this thread instead of the shared Heartbeat connection
+			local function frameStep(dt)
+				-- another killaura is on while this one runs: stand down
+				if otherAuraOn() then
+					KillAuraV4:Toggle()
+					return
 				end
+				-- a module switched off on the way in restores the old swing buffer after ours; keep it off
+				if store.kaV2 and store.kaV2.setSwingBuffer then store.kaV2.setSwingBuffer(true) end
 				frame = frame * 0.9 + math.clamp(dt, 0.003, 0.05) * 0.1
 				if not entitylib.isAlive then
-					store.KillauraTarget = nil
+					clearTarget()
 					return
 				end
 				local root = entitylib.character.RootPart
-				if not root then return end
+				if not root then
+					clearTarget()
+					return
+				end
 
 				if TimingLog.Enabled and os.clock() - stats.printed >= 1 then
 					local avgGap = gapCount > 0 and (gapSum / gapCount * 1000) or 0
@@ -9084,38 +9157,62 @@ run(function()
 
 				local weapon, meta = getWeapon()
 				if not weapon then
-					store.KillauraTarget = nil
-					Attacking = false
-					getgenv().Attacking = false
+					clearTarget()
 					return
 				end
 				if SwingOnly.Enabled then
-					local swung = tonumber(bedwars.SwordController.lastSwing) or 0
+					local controller = bedwars.SwordController
+					local swung = controller and tonumber(controller.lastSwing) or 0
 					if tick() - swung > SwingHold.Value then
-						store.KillauraTarget = nil
-						Attacking = false
-						getgenv().Attacking = false
+						clearTarget()
 						return
 					end
 				end
-				local reachable = collect(root)
-				if #reachable == 0 then
-					store.KillauraTarget = nil
-					Attacking = false
-					getgenv().Attacking = false
+				local list = collect(root)
+				if #list == 0 then
+					clearTarget()
 					return
 				end
+				-- sticky target: keep the current lead in front while it stays in reach
+				if Sticky.Enabled and lastLead then
+					for index, ent in ipairs(list) do
+						if ent == lastLead then
+							if index > 1 then
+								table.remove(list, index)
+								table.insert(list, 1, ent)
+							end
+							break
+						end
+					end
+				end
+				reachable = list
+				setLead(list[1])
 				Attacking = true
 				getgenv().Attacking = true
 				if BlockManual.Enabled then
-					store.KillauraTarget = reachable[1]
+					store.KillauraTarget = list[1]
 					store.kaTargetAt = tick()
 				else
 					store.KillauraTarget = nil
 				end
-				targetinfo.Targets[reachable[1]] = tick() + 1
-				strike(root, weapon, meta, reachable)
-			end))
+				targetinfo.Targets[list[1]] = tick() + 1
+				strike(root, weapon, meta)
+			end
+
+			local lastLoopError = 0
+			while KillAuraV4.Enabled and token == runToken do
+				local dt = runService.Heartbeat:Wait()
+				if token ~= runToken or not KillAuraV4.Enabled then break end
+				local ok, err = pcall(frameStep, dt)
+				if not ok and tick() - lastLoopError >= 1 then
+					lastLoopError = tick()
+					warn('[killauraV4] loop error: ' .. tostring(err))
+				end
+			end
+			if token == runToken then
+				clearTarget()
+				if not otherAuraOn() and store.kaV2 and store.kaV2.setSwingBuffer then store.kaV2.setSwingBuffer(false) end
+			end
 		end,
 		Tooltip = 'two sends per hit on a steady beat that tunes itself to the fastest gap your connection can hold. the first send goes out the moment a target is in reach'
 	})
@@ -9157,6 +9254,11 @@ run(function()
 		Min = 1,
 		Max = 3,
 		Default = 1
+	})
+	Sticky = KillAuraV4:CreateToggle({
+		Name = 'Sticky target',
+		Default = true,
+		Tooltip = 'keeps hitting the same player while they stay in reach'
 	})
 	LimitItems = KillAuraV4:CreateToggle({
 		Name = 'Limit to items',
