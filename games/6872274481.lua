@@ -7821,6 +7821,7 @@ run(function()
 				local old = vape.Modules.Killaura
 				if old and old.Enabled then old:Toggle() end
 				table.clear(hitTimes)
+				table.clear(sendTimes)
 				KillAuraV2:Clean(vapeEvents.EntityDamageEvent.Event:Connect(function(damageTable)
 					local attacker = damageTable.fromEntity
 					if (attacker == lplr.Character or attacker == lplr) and damageTable.entityInstance ~= lplr.Character then
@@ -7887,7 +7888,7 @@ run(function()
 								sends = sampleSends
 							} or nil
 							warn(string.format(
-								'[killauraV2] %.1f ms: %d confirmed hits / %d client sends, %.2f hits per active second%s',
+								'[killauraV2] %.1f ms: %d damage events / %d client sends, %.2f hits per active second%s',
 								CANDIDATES[calibIndex],
 								sampleHits,
 								sampleSends,
@@ -7919,7 +7920,7 @@ run(function()
 									notif('KillAuraV2', string.format('calibrated: %.1f ms between sends', lockedMs), 6)
 								else
 									lockedMs = nil
-									warn('[killauraV2] calibration inconclusive: no candidate produced confirmed hits; keeping core timing')
+									warn('[killauraV2] calibration inconclusive: no candidate produced damage events; keeping core timing')
 									notif('KillAuraV2', 'calibration inconclusive; keeping core timing', 6)
 								end
 							end
