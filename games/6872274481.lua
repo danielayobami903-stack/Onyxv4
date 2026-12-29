@@ -30132,6 +30132,62 @@ run(function()
         end
     })
 end)
+run(function()
+    local InfSigrid
+    local UPDATE_INTERVAL = 0.05
+    local lastUpdateTime = 0
+    local renderStepName = 'InfiniteSigridCooldown'
+    local ELK_KIT = 'elk_master'
+
+    local function isSigrid()
+        local kits = lplr:GetAttribute('PlayingAsKits')
+        return type(kits) == 'string' and kits:find(ELK_KIT, 1, true) ~= nil
+    end
+
+    local function fireElk()
+        local remote = getAbilityRemote()
+        if not remote then return end
+        local character = lplr.Character
+        local mounted = character and character:FindFirstChild('elk') ~= nil
+        local id = mounted and 'elk_antler_uppercut' or 'elk_summon'
+        pcall(function()
+            remote:FireServer(id)
+        end)
+    end
+
+    InfSigrid = vape.Categories.Utility:CreateModule({
+        Name = 'InfSigrid',
+        Function = function(callback)
+            if callback then
+                lastUpdateTime = 0
+
+                runService:BindToRenderStep(
+                    renderStepName,
+                    Enum.RenderPriority.Character.Value + 2,
+                    function()
+                        local currentTime = tick()
+
+                        if currentTime - lastUpdateTime < UPDATE_INTERVAL then
+                            return
+                        end
+
+                        lastUpdateTime = currentTime
+
+                        if not entitylib.isAlive or not isSigrid() then
+                            return
+                        end
+
+                        pcall(fireElk)
+                    end
+                )
+            else
+                runService:UnbindFromRenderStep(renderStepName)
+            end
+        end,
+        Tooltip = 'removes the cooldown of the sigrid kit so the elk and its ram can be used without waiting'
+    })
+end)
+
 
 run(function()
 	local KnockbackDisplace
