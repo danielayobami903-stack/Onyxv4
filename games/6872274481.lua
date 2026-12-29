@@ -7767,7 +7767,9 @@ run(function()
 	local ShowHits
 	local Calibrate
 	local hitTimes = {}
+	local sendTimes = {}
 	local totalHits = 0
+	local totalSends = 0
 	local calibRequested = false
 	local CANDIDATES = {141.7, 145.8, 94.4, 70.8, 47.2, 35.4, 23.6, 16.7}
 	local WINDOW = 5
@@ -7787,6 +7789,23 @@ run(function()
 			table.remove(hitTimes, 1)
 		end
 		return #hitTimes
+	end
+
+	local function noteSend()
+		local now = tick()
+		totalSends += 1
+		table.insert(sendTimes, now)
+		while sendTimes[1] and now - sendTimes[1] > 10 do
+			table.remove(sendTimes, 1)
+		end
+	end
+
+	local function sendsLast10()
+		local now = tick()
+		while sendTimes[1] and now - sendTimes[1] > 10 do
+			table.remove(sendTimes, 1)
+		end
+		return #sendTimes
 	end
 
 	KillAuraV2 = vape.Categories.Blatant:CreateModule({
@@ -7812,7 +7831,7 @@ run(function()
 				local lastSent = 0
 				local dt = 1 / 60
 				local lockedMs
-				local calibIndex, calibActive, calibHitsStart, calibResults = 0, 0, 0, {}
+				local calibIndex, calibActive, calibHitsStart, calibSendsStart, calibResults = 0, 0, 0, 0, {}
 				repeat
 					local oldKA = vape.Modules.Killaura
 					if oldKA and oldKA.Enabled then
@@ -7820,7 +7839,7 @@ run(function()
 						break
 					end
 					if calibRequested and calibIndex == 0 then
-						calibIndex, calibActive, calibHitsStart, calibResults, lockedMs = 1, 0, totalHits, {}, nil
+						calibIndex, calibActive, calibHitsStart, calibSendsStart, calibResults, lockedMs = 1, 0, totalHits, totalSends, {}, nil
 						warn('[killauraV2] calibrating, fight a target for about ' .. tostring(#CANDIDATES * WINDOW) .. ' seconds')
 					elseif not calibRequested and calibIndex > 0 then
 						calibIndex = 0
@@ -7847,6 +7866,7 @@ run(function()
 					if now - lastSrv >= target then
 						local ok, sent = pcall(core.attempt)
 						if ok and sent then
+							noteSend()
 							lastSrv = fury and now or math.max(lastSrv + interval, now)
 							lastSent = now
 							if Visuals.Enabled and blade and info then
@@ -7857,22 +7877,51 @@ run(function()
 					if calibIndex > 0 and now - lastSent < 0.5 then
 						calibActive += dt
 						if calibActive >= WINDOW then
-							local rate = (totalHits - calibHitsStart) / calibActive
-							calibResults[calibIndex] = rate
-							warn(string.format('[killauraV2] %.1f ms between sends: %.2f hits per second', CANDIDATES[calibIndex], rate))
+							local sampleHits = totalHits - calibHitsStart
+							local sampleSends = totalSends - calibSendsStart
+							local rate = sampleHits / calibActive
+							local valid = sampleHits > 0 and sampleSends > 0
+							calibResults[calibIndex] = valid and {
+								rate = rate,
+								hits = sampleHits,
+								sends = sampleSends
+							} or nil
+							warn(string.format(
+								'[killauraV2] %.1f ms: %d confirmed hits / %d client sends, %.2f hits per active second%s',
+								CANDIDATES[calibIndex],
+								sampleHits,
+								sampleSends,
+								rate,
+								valid and '' or ' (invalid sample)'
+							))
 							calibIndex += 1
-							calibActive, calibHitsStart = 0, totalHits
+							calibActive, calibHitsStart, calibSendsStart = 0, totalHits, totalSends
 							if calibIndex > #CANDIDATES then
-								local best = 1
-								for index, rate in calibResults do
-									if rate > calibResults[best] then best = index end
+								local best, bestRate
+								for index, result in pairs(calibResults) do
+									if result and (not bestRate or result.rate > bestRate) then
+										best = index
+										bestRate = result.rate
+									end
 								end
-								lockedMs = CANDIDATES[best]
 								calibIndex = 0
 								calibRequested = false
 								if Calibrate and Calibrate.Enabled then Calibrate:Toggle() end
-								warn(string.format('[killauraV2] best was %.1f ms at %.2f hits per second, now using it', lockedMs, calibResults[best]))
-								notif('KillAuraV2', string.format('calibrated: %.1f ms between sends', lockedMs), 6)
+								if best then
+									lockedMs = CANDIDATES[best]
+									warn(string.format(
+										'[killauraV2] selected %.1f ms: %.2f hits/s, %d hits from %d sends',
+										lockedMs,
+										bestRate,
+										calibResults[best].hits,
+										calibResults[best].sends
+									))
+									notif('KillAuraV2', string.format('calibrated: %.1f ms between sends', lockedMs), 6)
+								else
+									lockedMs = nil
+									warn('[killauraV2] calibration inconclusive: no candidate produced confirmed hits; keeping core timing')
+									notif('KillAuraV2', 'calibration inconclusive; keeping core timing', 6)
+								end
 							end
 						end
 					end
@@ -7883,8 +7932,8 @@ run(function()
 		Tooltip = 'a second killaura that only changes the send timing. targets, range, angle and the other settings come from Killaura'
 	})
 	KillAuraV2.ExtraText = function()
-		local hits = ShowHits and ShowHits.Enabled and hitsLast10() or 0
-		return hits > 0 and string.format('%dh', hits) or ''
+		if not (ShowHits and ShowHits.Enabled) then return '' end
+		return string.format('%dh/%ds', hitsLast10(), sendsLast10())
 	end
 
 	FastStart = KillAuraV2:CreateToggle({
