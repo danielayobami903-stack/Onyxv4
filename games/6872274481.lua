@@ -9440,7 +9440,7 @@ run(function()
 		local nextHeld = setmetatable({}, {__mode = 'k'})
 		for _, ent in list do
 			local distance = (ent.RootPart.Position - root.Position).Magnitude
-			local limit = AttackRange.Value + 0.5 + (held[ent] and 1 or 0)
+			local limit = AttackRange.Value + 0.2 + (held[ent] and 1 or 0)
 			if distance <= limit then
 				local toward = flat(ent.RootPart.Position - root.Position, nil)
 				if MaxAngle.Value >= 360 or not toward or view:Dot(toward) >= halfCos or body:Dot(toward) >= halfCos then
@@ -9545,7 +9545,7 @@ run(function()
 					stats.landed += 1
 					lastLandedClock = clock
 					local q = stamp - best.srv
-					if q > 0 and q < 0.5 then
+					if q > 0 and q < math.max(0.5, lplr:GetNetworkPing() * 2) then
 						table.insert(transit, q)
 						if #transit > 12 then table.remove(transit, 1) end
 						updateMargin()
@@ -9558,13 +9558,13 @@ run(function()
 						onTime += 1
 						if AutoOffset.Enabled and onTime >= 6 then
 							onTime = 0
-							shift = math.max(shift - 0.0002, -0.012)
+							shift = math.max(shift - 0.0004, -0.012)
 						end
 					else
 						stats.late += 1
 						onTime = 0
 						if AutoOffset.Enabled then
-							shift = math.max(shift - 0.0003 * math.min(gap - loTicks, 3), -0.012)
+							shift = math.max(shift - 0.0004 * math.clamp(gap - loTicks, 0, 4), -0.012)
 						end
 					end
 				end
@@ -9574,7 +9574,7 @@ run(function()
 			-- a timed send that never landed while a later hit did arrived too early, so move later
 			local function judge()
 				local clock = os.clock()
-				local settle = math.clamp(lplr:GetNetworkPing() * 2 + 0.25, 0.3, 0.8)
+				local settle = math.clamp(lplr:GetNetworkPing() * 2 + 0.25, 0.5, 0.8)
 				for _, rec in ipairs(log) do
 					if rec.role == 'primary' and not rec.ok and not rec.judged and clock - rec.t > settle then
 						rec.judged = true
@@ -9582,7 +9582,7 @@ run(function()
 						local hum = body and body.Parent and body:FindFirstChildOfClass('Humanoid')
 						if hum and hum.Health > 0 and lastStamp and lastStamp > rec.srv + 0.05 then
 							stats.rejected += 1
-							if AutoOffset.Enabled then shift = math.min(shift + 0.0015, 0.012) end
+							if AutoOffset.Enabled then shift = math.min(shift + 0.0025, 0.012) end
 						end
 					end
 				end
@@ -9611,6 +9611,9 @@ run(function()
 				local targetPos = ent.RootPart.Position
 				local delta = (targetPos - rootPos).Magnitude
 				if not model or delta < 0.01 then return false end
+				local humanoid = model:FindFirstChildOfClass('Humanoid')
+				if not humanoid or humanoid.Health <= 0 then return false end
+				if delta > AttackRange.Value + 1.5 then return false end
 				local dir = CFrame.lookAt(rootPos, targetPos).LookVector
 				local selfReport = rootPos + dir * math.max(delta - REACH, 0)
 				local inst = weapon.tool
@@ -9663,7 +9666,7 @@ run(function()
 						role = 'primary'
 						local q = quantile(transit, 0.25)
 						local aim = lastStamp + floor - q + shift + margin + TimingOffset.Value / 1000
-						due = math.max(now + (aim - srv), lastPrimary + floor * 0.95)
+						due = math.max(now + (aim - srv), lastPrimary + floor * 0.9)
 					end
 				else
 					due = (now - lastSent > 0.35) and now or lastSent + (floor + 0.004) / 2
