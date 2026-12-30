@@ -24980,201 +24980,209 @@ end)
 
 
 run(function()
-	local CrossHair
-	local Length, Thickness, Gap, Dot, Rotation, TStyle, Outline, FollowMouse, Color, Mode, Image, ImageId
-	local gui, holder, renderConnection
-	local parts = {}
-	local customControls = {}
-	local imageData
-	local originalPC, originalMobile, originalTurret
-
-	local function getImageData()
-		if imageData then return imageData end
-		local ok, result = pcall(function()
-			local images = BedWars.Instances.Images.ui
-			return {hud = images.hud, mobile = images.mobile_controls, common = images.common}
-		end)
-		if ok and result then
-			imageData = result
-			originalPC = result.hud.viewmodel_crosshair
-			originalMobile = result.mobile.mobile_crosshairs
-			originalTurret = result.common.turret_crosshair
+	local Cat = {Ui = {Gui = vape.gui}}
+	local Services = {UserInputService = inputService, RunService = runService}
+	local ct
+	local cu, cv, cw, cx
+	local cy, cz, cA, cB, cC, cD, cE, cF, cG, cH, cI
+	local cJ
+	local cK
+	local cM
+	local cN = {}
+	local cO = {
+		PC = BedWars.Instances.Images.ui.hud.viewmodel_crosshair,
+		Mobile = BedWars.Instances.Images.ui.mobile_controls.mobile_crosshairs,
+		Turret = BedWars.Instances.Images.ui.common.turret_crosshair,
+		['Mouse lock'] = 'rbxasset://textures/MouseLockedCursor.png'
+	}
+	local function Draw()
+		if not (cJ and cK and cM and cy and cz and cA and cB and cC and cD and cE and cF and cG) then
+			return
 		end
-		return imageData
-	end
-
-	local function getSelectedImage()
-		getImageData()
-		-- BedWars' native image renderer needs a valid empty image for Custom mode.
-		if Mode.Value == 'Custom' then return 'rbxassetid://0' end
-		if Image.Value == 'PC' then return originalPC end
-		if Image.Value == 'Mobile' then return originalMobile end
-		if Image.Value == 'Turret' then return originalTurret end
-		if Image.Value == 'Shiftlock' or Image.Value == 'Mouse lock' then
-			return 'rbxasset://textures/MouseLockedCursor.png'
+		local cP = cz.Value
+		local cQ = cA.Value
+		local cR = cy.Value
+		local cS = 100 - math.floor(cP / 2)
+		local cT = cS + cP
+		local cU = cQ == 0 and cR > 0 and math.max(cC.Value, cP) or cC.Value
+		local cV = math.floor(100 + (cP % 2 - cU) / 2)
+		local cW = Color3.fromHSV(cG.Hue, cG.Sat, cG.Value)
+		local c0 = Color3.fromHSV(cE.Hue, cE.Sat, cE.Value)
+		local c1 = cD.Enabled
+		local c2 = cR > 0
+		cJ.Rotation = cB.Value
+		cK.Visible = cF.Enabled
+		cK.GroupTransparency = 1 - cG.Opacity
+		cM.GroupTransparency = 1 - cE.Opacity
+		local c3, c4, c5, c6 = cS, cS - cQ - cR, cP, cR
+		local c7, c8, c9, da = cS, cT + cQ, cP, cR
+		local db, dc, dd, de = cS - cQ - cR, cS, cR, cP
+		local df, dg, dh, di = cT + cQ, cS, cR, cP
+		local dj, dk, dl, dm = cV, cV, cU, cU
+		local dn = {c3, c7, db, df, dj}
+		local dp = {c4, c8, dc, dg, dk}
+		local dq = {c5, c9, dd, dh, dl}
+		local dr = {c6, da, de, di, dm}
+		for ds, dt in cN do
+			local du = ds <= 5
+			local dv = du and ds or (ds - 5)
+			local dw = du and 1 or 0
+			local dx = dw * 2
+			dt.Position = UDim2.fromOffset(dn[dv] - dw, dp[dv] - dw)
+			dt.Size = UDim2.fromOffset(dq[dv] + dx, dr[dv] + dx)
+			dt.Visible = if dv == 5 then cU > 0 else c2 and not (c1 and dv == 1)
+			dt.BackgroundColor3 = du and cW or c0
 		end
-
-		local value = tostring(ImageId.Value or ''):match('^%s*(.-)%s*
-
-	local function refreshGameCrossHair(enabled)
-		local data = getImageData()
-		if not data then return end
-		local selected = enabled and getSelectedImage() or nil
-		pcall(function()
-			data.hud.viewmodel_crosshair = selected or originalPC
-			data.mobile.mobile_crosshairs = selected or originalMobile
-		end)
-		pcall(function()
-			local controller = BedWars.Controllers and BedWars.Controllers.ViewmodelController
-			if controller and controller.crosshair then
-				controller:hideCrosshair()
-				controller:showCrosshair()
-			end
-		end)
 	end
-
-	local function setModeVisibility()
-		local isCustom = Mode.Value == 'Custom'
-		for _, control in customControls do
-			control.Object.Visible = isCustom
-		end
-		Image.Object.Visible = not isCustom
-		ImageId.Object.Visible = not isCustom and Image.Value == 'Image ID'
-	end
-
-	local function clearCrossHair()
-		if renderConnection then
-			renderConnection:Disconnect()
-			renderConnection = nil
-		end
-		if gui then
-			gui:Destroy()
-			gui = nil
-		end
-		holder = nil
-		table.clear(parts)
-	end
-
-	local function createPart(name)
-		local part = Instance.new('Frame')
-		part.Name = name
-		part.BorderSizePixel = 0
-		part.BackgroundColor3 = Color3.new(1, 1, 1)
-		part.Visible = false
-		part.Parent = holder
-		local stroke = Instance.new('UIStroke')
-		stroke.Thickness = 1
-		stroke.Color = Color3.new()
-		stroke.Parent = part
-		table.insert(parts, part)
-	end
-
-	local function updateCrossHair()
-		if not holder then return end
-		local length = math.max(0, Length.Value)
-		local thickness = math.max(1, Thickness.Value)
-		local gap = math.max(0, Gap.Value)
-		local dotSize = math.max(0, Dot.Value)
-		local center = 100
-		local half = thickness / 2
-		local crossColor = Color3.fromHSV(Color.Hue, Color.Sat, Color.Value)
-		local strokeTransparency = Outline.Enabled and 0 or 1
-
-		local function setPart(part, x, y, width, height, visible)
-			part.Position = UDim2.fromOffset(x, y)
-			part.Size = UDim2.fromOffset(math.max(0, width), math.max(0, height))
-			part.BackgroundColor3 = crossColor
-			part.Visible = visible
-			local stroke = part:FindFirstChildOfClass('UIStroke')
-			if stroke then stroke.Transparency = strokeTransparency end
-		end
-
-		setPart(parts[1], center - half, center - gap - length, thickness, length, length > 0 and not TStyle.Enabled)
-		setPart(parts[2], center + gap, center - half, length, thickness, length > 0)
-		setPart(parts[3], center - half, center + gap, thickness, length, length > 0)
-		setPart(parts[4], center - gap - length, center - half, length, thickness, length > 0)
-		setPart(parts[5], center - dotSize / 2, center - dotSize / 2, dotSize, dotSize, dotSize > 0)
-		holder.Rotation = Rotation.Value
-	end
-
-	local function startCrossHair()
-		clearCrossHair()
-		gui = Instance.new('ScreenGui')
-		gui.Name = 'OnyxCrossHair'
-		gui.ResetOnSpawn = false
-		gui.IgnoreGuiInset = true
-		gui.DisplayOrder = 100
-		gui.Parent = vape.gui
-
-		holder = Instance.new('Frame')
-		holder.Name = 'CrossHair'
-		holder.AnchorPoint = Vector2.new(0.5, 0.5)
-		holder.Position = UDim2.fromScale(0.5, 0.5)
-		holder.Size = UDim2.fromOffset(200, 200)
-		holder.BackgroundTransparency = 1
-		holder.Parent = gui
-
-		for _, name in {'Top', 'Right', 'Bottom', 'Left', 'Dot'} do createPart(name) end
-		updateCrossHair()
-		renderConnection = runService.RenderStepped:Connect(function()
-			if not holder then return end
-			if FollowMouse.Enabled then
-				local mousePosition = inputService:GetMouseLocation()
-				holder.Position = UDim2.fromOffset(mousePosition.X, mousePosition.Y)
-			else
-				holder.Position = UDim2.fromScale(0.5, 0.5)
-			end
-		end)
-	end
-
-	local function refreshCrossHair()
-		if not CrossHair or not CrossHair.Enabled then return end
-		-- Recreate BedWars' crosshair renderer after changing its image references.
-		CrossHair:Toggle()
-		CrossHair:Toggle()
-	end
-
-	CrossHair = vape.Categories.Legit:CreateModule({
+	ct = vape.Categories.Legit:CreateModule({
 		Name = 'CrossHair',
-		Function = function(callback)
-			if callback then
-				refreshGameCrossHair(true)
-				if Mode.Value == 'Custom' then startCrossHair() else clearCrossHair() end
-				CrossHair:Clean(function()
-					clearCrossHair()
-					refreshGameCrossHair(false)
-				end)
-			else
-				clearCrossHair()
-				refreshGameCrossHair(false)
+		Function = function(cP)
+			local cQ = cu.Value == 'Custom' and 'rbxassetid://0' or cO[cw.Value] or tonumber(cx.Value) and ('rbxassetid://' .. cx.Value) or cx.Value
+			BedWars.Instances.Images.ui.hud.viewmodel_crosshair = cP and cQ or cO.PC
+			BedWars.Instances.Images.ui.mobile_controls.mobile_crosshairs = cP and cQ or cO.Mobile
+			if cP and cu.Value == 'Custom' then
+				local cR = Instance.new('Frame')
+				cR.AnchorPoint = Vector2.new(0.5, 0.5)
+				cR.BackgroundTransparency = 1
+				cR.Position = UDim2.fromScale(0.5, 0.5)
+				cR.Visible = false
+				cR.Parent = vape.gui
+				cJ = ct:Clean(cR)
+				table.clear(cN)
+				for cS = 1, 2 do
+					local cT = Instance.new('CanvasGroup')
+					cT.AnchorPoint = Vector2.new(0.5, 0.5)
+					cT.BackgroundTransparency = 1
+					cT.Position = UDim2.fromScale(0.5, 0.5)
+					cT.Size = UDim2.fromOffset(200, 200)
+					cT.ZIndex = cS
+					cT.Parent = cR
+					if cS == 1 then cK = cT else cM = cT end
+					for cU = 1, 5 do
+						local cV = Instance.new('Frame')
+						cV.BorderSizePixel = 0
+						cV.Parent = cT
+						cN[#cN + 1] = cV
+					end
+				end
+				Draw()
+				local UserInputService = Services.UserInputService
+				local cT = cv.Enabled
+				local cU = false
+				local cV, cW
+				local c0 = 1
+				ct:Clean(Services.RunService.RenderStepped:Connect(function(c1)
+					if not cT then
+						c0 += c1
+						if c0 < 1 / 30 then return end
+						c0 = 0
+					end
+					local ViewmodelController = BedWars.Controllers.ViewmodelController
+					local c3 = ViewmodelController ~= nil and ViewmodelController.crosshair ~= nil and not ViewmodelController.shiftlockActive
+					local c4 = (cT and UserInputService.MouseIconEnabled) or c3
+					if cU ~= c4 then
+						cU = c4
+						cR.Visible = c4
+					end
+					if cT then
+						local c5 = UserInputService:GetMouseLocation()
+						local c6, c7 = math.floor(c5.X), math.floor(c5.Y)
+						if cV ~= c6 or cW ~= c7 then
+							cV, cW = c6, c7
+							cR.Position = UDim2.fromOffset(c6, c7)
+						end
+					end
+				end))
+				if cT then
+					UserInputService.OverrideMouseIconBehavior = Enum.OverrideMouseIconBehavior.ForceHide
+					ct:Clean(UserInputService:GetPropertyChangedSignal('OverrideMouseIconBehavior'):Connect(function()
+						if UserInputService.OverrideMouseIconBehavior == Enum.OverrideMouseIconBehavior.None then
+							UserInputService.OverrideMouseIconBehavior = Enum.OverrideMouseIconBehavior.ForceHide
+						end
+					end))
+					ct:Clean(function()
+						if UserInputService.OverrideMouseIconBehavior == Enum.OverrideMouseIconBehavior.ForceHide then
+							UserInputService.OverrideMouseIconBehavior = Enum.OverrideMouseIconBehavior.None
+						end
+					end)
+				end
+			elseif not cP then
+				cJ, cK, cM = nil, nil, nil
+				table.clear(cN)
+			end
+			local ViewmodelController = BedWars.Controllers.ViewmodelController
+			if ViewmodelController and ViewmodelController.crosshair then
+				ViewmodelController:hideCrosshair()
+				ViewmodelController:showCrosshair()
 			end
 		end,
-		Tooltip = 'Replaces BedWars crosshair with a custom or game-image crosshair'
+		Tooltip = 'Swaps the first person crosshair for a game image or one you build yourself'
 	})
-
-	Length = CrossHair:CreateSlider({Name = 'Length', Min = 0, Max = 30, Default = 8, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
-	Thickness = CrossHair:CreateSlider({Name = 'Thickness', Min = 1, Max = 10, Default = 2, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
-	Gap = CrossHair:CreateSlider({Name = 'Gap', Min = 0, Max = 20, Default = 4, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
-	Dot = CrossHair:CreateSlider({Name = 'Dot', Min = 0, Max = 12, Default = 0, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
-	Rotation = CrossHair:CreateSlider({Name = 'Rotation', Min = 0, Max = 360, Default = 0, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
-	TStyle = CrossHair:CreateToggle({Name = 'T Style', Function = function() if CrossHair.Enabled then updateCrossHair() end end})
-	Outline = CrossHair:CreateToggle({Name = 'Outline', Default = true, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
-	FollowMouse = CrossHair:CreateToggle({Name = 'Follow Mouse', Function = function() if CrossHair.Enabled then updateCrossHair() end end})
-	Color = CrossHair:CreateColorSlider({Name = 'Color', DefaultHue = 0, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
-	customControls = {Length, Thickness, Gap, Dot, Rotation, TStyle, Outline, FollowMouse, Color}
-
-	Mode = CrossHair:CreateDropdown({Name = 'Mode', List = {'Custom', 'Image'}, Default = 'Custom', Function = function()
-		setModeVisibility()
-		refreshCrossHair()
-	end})
-	Image = CrossHair:CreateDropdown({Name = 'Image', List = {'PC', 'Mobile', 'Shiftlock', 'Mouse lock', 'Turret', 'Image ID'}, Default = 'PC', Function = function()
-		setModeVisibility()
-		refreshCrossHair()
-	end})
-	ImageId = CrossHair:CreateTextBox({Name = 'Image ID', Placeholder = 'Roblox image ID', Function = function()
-		refreshCrossHair()
-	end})
-	setModeVisibility()
+	cu = ct:CreateDropdown({
+		Name = 'Mode',
+		List = {'Custom', 'Image'},
+		Default = 'Custom',
+		Function = function(cP)
+			if cG then
+				local cQ = cP == 'Custom'
+				for _, cS in {cv, cy, cz, cA, cB, cC, cD, cE, cF} do cS.Object.Visible = cQ end
+				cH.Visible = cQ
+				cI.Visible = cQ
+				cG.Object.Visible = cQ and cF.Enabled
+				cw.Object.Visible = cP == 'Image'
+				cx.Object.Visible = cP == 'Image' and cw.Value == 'Image ID'
+			end
+			if ct.Enabled then ct:Toggle() ct:Toggle() end
+		end,
+		Tooltip = 'Custom draws your own crosshair. Image uses a game crosshair or image ID.'
+	})
+	cv = ct:CreateToggle({
+		Name = 'Mouse',
+		Function = function()
+			if ct.Enabled then ct:Toggle() ct:Toggle() end
+		end,
+		Visible = cu.Value == 'Custom',
+		Tooltip = 'Uses the crosshair as your mouse in third person and menus'
+	})
+	cw = ct:CreateDropdown({
+		Name = 'Image',
+		List = {'PC', 'Mobile', 'Turret', 'Mouse lock', 'Image ID'},
+		Default = 'PC',
+		Function = function(cP)
+			if cx then cx.Object.Visible = cu.Value == 'Image' and cP == 'Image ID' end
+			if ct.Enabled then ct:Toggle() ct:Toggle() end
+		end,
+		Darker = true,
+		Visible = cu.Value == 'Image'
+	})
+	cx = ct:CreateTextBox({
+		Name = 'Image ID',
+		Placeholder = 'roblox image id',
+		Function = function(_, cQ)
+			if cQ and ct.Enabled then ct:Toggle() ct:Toggle() end
+		end,
+		Darker = true,
+		Visible = cu.Value == 'Image' and cw.Value == 'Image ID'
+	})
+	cH = ct:CreateDivider({Text = 'Shape', Visible = cu.Value == 'Custom'})
+	cy = ct:CreateSlider({Name = 'Length', Min = 0, Max = 40, Default = 8, Suffix = 'px', Function = Draw, Visible = cu.Value == 'Custom', Tooltip = '0 hides the lines; pair it with Dot for a dot-only crosshair'})
+	cz = ct:CreateSlider({Name = 'Thickness', Min = 1, Max = 10, Default = 2, Suffix = 'px', Function = Draw, Visible = cu.Value == 'Custom'})
+	cA = ct:CreateSlider({Name = 'Gap', Min = 0, Max = 40, Default = 4, Suffix = 'px', Function = Draw, Visible = cu.Value == 'Custom'})
+	cB = ct:CreateSlider({Name = 'Rotation', Min = 0, Max = 90, Default = 0, Suffix = 'deg', Function = Draw, Visible = cu.Value == 'Custom'})
+	cC = ct:CreateSlider({Name = 'Dot', Min = 0, Max = 10, Default = 0, Suffix = 'px', Function = Draw, Visible = cu.Value == 'Custom', Tooltip = 'Size of the center dot; 0 hides it'})
+	cD = ct:CreateToggle({Name = 'T Style', Function = Draw, Visible = cu.Value == 'Custom', Tooltip = 'Hides the top line'})
+	cI = ct:CreateDivider({Text = 'Color', Visible = cu.Value == 'Custom'})
+	cE = ct:CreateColorSlider({Name = 'Color', DefaultSat = 0, Function = Draw, Visible = cu.Value == 'Custom'})
+	cF = ct:CreateToggle({
+		Name = 'Outline',
+		Default = true,
+		Function = function(cP)
+			if cG then cG.Object.Visible = cP and cu.Value == 'Custom' end
+			Draw()
+		end,
+		Visible = cu.Value == 'Custom'
+	})
+	cG = ct:CreateColorSlider({Name = 'Outline Color', DefaultValue = 0, DefaultOpacity = 0.6, Function = Draw, Darker = true, Visible = cu.Value == 'Custom' and cF.Enabled})
 end)
 
 run(function()
