@@ -24982,9 +24982,58 @@ end)
 run(function()
 	local CrossHair
 	local Length, Thickness, Gap, Dot, Rotation, TStyle, Outline, FollowMouse, Color, Mode, Image, ImageId
-	local gui, holder, image, renderConnection
+	local gui, holder, renderConnection
 	local parts = {}
 	local customControls = {}
+	local imageData
+	local originalPC, originalMobile, originalTurret
+
+	local function getImageData()
+		if imageData then return imageData end
+		local ok, result = pcall(function()
+			local images = BedWars.Instances.Images.ui
+			return {hud = images.hud, mobile = images.mobile_controls, common = images.common}
+		end)
+		if ok and result then
+			imageData = result
+			originalPC = result.hud.viewmodel_crosshair
+			originalMobile = result.mobile.mobile_crosshairs
+			originalTurret = result.common.turret_crosshair
+		end
+		return imageData
+	end
+
+	local function getSelectedImage()
+		getImageData()
+		if Mode.Value == 'Custom' then return '' end
+		if Image.Value == 'PC' then return originalPC end
+		if Image.Value == 'Mobile' then return originalMobile end
+		if Image.Value == 'Turret' then return originalTurret end
+		if Image.Value == 'Shiftlock' then return 'rbxasset://textures/MouseLockedCursor.png' end
+
+		local value = tostring(ImageId.Value or ''):match('^%s*(.-)%s*$')
+		if value == '' then return originalPC end
+		if tonumber(value) then return 'rbxassetid://' .. value end
+		return value
+	end
+
+	local function refreshGameCrossHair(enabled)
+		local data = getImageData()
+		if not data then return end
+		local selected = enabled and getSelectedImage() or nil
+		pcall(function()
+			data.hud.viewmodel_crosshair = selected or originalPC
+			data.mobile.mobile_crosshairs = selected or originalMobile
+		end)
+		pcall(function()
+			local controller = BedWars.Controllers and BedWars.Controllers.ViewmodelController
+			if controller and controller.crosshair then
+				controller:hideCrosshair()
+				controller:showCrosshair()
+			end
+		end)
+	end
+
 	local function setModeVisibility()
 		local isCustom = Mode.Value == 'Custom'
 		for _, control in customControls do
@@ -24995,9 +25044,15 @@ run(function()
 	end
 
 	local function clearCrossHair()
-		if renderConnection then renderConnection:Disconnect(); renderConnection = nil end
-		if gui then gui:Destroy(); gui = nil end
-		holder, image = nil, nil
+		if renderConnection then
+			renderConnection:Disconnect()
+			renderConnection = nil
+		end
+		if gui then
+			gui:Destroy()
+			gui = nil
+		end
+		holder = nil
 		table.clear(parts)
 	end
 
@@ -25041,10 +25096,6 @@ run(function()
 		setPart(parts[4], center - gap - length, center - half, length, thickness, length > 0)
 		setPart(parts[5], center - dotSize / 2, center - dotSize / 2, dotSize, dotSize, dotSize > 0)
 		holder.Rotation = Rotation.Value
-		image.Visible = Mode.Value == 'Image'
-		for _, part in parts do
-			part.Visible = Mode.Value == 'Custom' and part.Visible
-		end
 	end
 
 	local function startCrossHair()
@@ -25064,16 +25115,6 @@ run(function()
 		holder.BackgroundTransparency = 1
 		holder.Parent = gui
 
-		image = Instance.new('ImageLabel')
-		image.Name = 'ImageCrossHair'
-		image.AnchorPoint = Vector2.new(0.5, 0.5)
-		image.Position = UDim2.fromScale(0.5, 0.5)
-		image.Size = UDim2.fromOffset(32, 32)
-		image.BackgroundTransparency = 1
-		image.Image = 'rbxassetid://0'
-		image.Visible = false
-		image.Parent = holder
-
 		for _, name in {'Top', 'Right', 'Bottom', 'Left', 'Dot'} do createPart(name) end
 		updateCrossHair()
 		renderConnection = runService.RenderStepped:Connect(function()
@@ -25085,20 +25126,31 @@ run(function()
 				holder.Position = UDim2.fromScale(0.5, 0.5)
 			end
 		end)
-		CrossHair:Clean(renderConnection)
+	end
+
+	local function refreshCrossHair()
+		if not CrossHair or not CrossHair.Enabled then return end
+		refreshGameCrossHair(true)
+		clearCrossHair()
+		if Mode.Value == 'Custom' then startCrossHair() end
 	end
 
 	CrossHair = vape.Categories.Legit:CreateModule({
 		Name = 'CrossHair',
 		Function = function(callback)
 			if callback then
-				startCrossHair()
-				CrossHair:Clean(clearCrossHair)
+				refreshGameCrossHair(true)
+				if Mode.Value == 'Custom' then startCrossHair() else clearCrossHair() end
+				CrossHair:Clean(function()
+					clearCrossHair()
+					refreshGameCrossHair(false)
+				end)
 			else
 				clearCrossHair()
+				refreshGameCrossHair(false)
 			end
 		end,
-		Tooltip = 'Displays a customizable on-screen crosshair'
+		Tooltip = 'Replaces BedWars crosshair with a custom or game-image crosshair'
 	})
 
 	Length = CrossHair:CreateSlider({Name = 'Length', Min = 0, Max = 30, Default = 8, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
@@ -25111,16 +25163,17 @@ run(function()
 	FollowMouse = CrossHair:CreateToggle({Name = 'Follow Mouse', Function = function() if CrossHair.Enabled then updateCrossHair() end end})
 	Color = CrossHair:CreateColorSlider({Name = 'Color', DefaultHue = 0, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
 	customControls = {Length, Thickness, Gap, Dot, Rotation, TStyle, Outline, FollowMouse, Color}
+
 	Mode = CrossHair:CreateDropdown({Name = 'Mode', List = {'Custom', 'Image'}, Default = 'Custom', Function = function()
 		setModeVisibility()
-		if CrossHair.Enabled then updateCrossHair() end
+		refreshCrossHair()
 	end})
 	Image = CrossHair:CreateDropdown({Name = 'Image', List = {'PC', 'Mobile', 'Shiftlock', 'Turret', 'Image ID'}, Default = 'PC', Function = function()
 		setModeVisibility()
-		if CrossHair.Enabled then updateCrossHair() end
+		refreshCrossHair()
 	end})
 	ImageId = CrossHair:CreateTextBox({Name = 'Image ID', Placeholder = 'Roblox image ID', Function = function()
-		if CrossHair.Enabled then updateCrossHair() end
+		refreshCrossHair()
 	end})
 	setModeVisibility()
 end)
