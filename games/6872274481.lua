@@ -24981,7 +24981,7 @@ end)
 
 run(function()
 	local CrossHair
-	local Length, Thickness, Gap, Dot, Rotation, TStyle, Outline, FollowMouse, Color, Mode, ImageId
+	local Length, Thickness, Gap, Dot, Rotation, TStyle, Outline, FollowMouse, Color, Mode, ImageId, ImageId
 	local gui, holder, image, renderConnection
 	local parts = {}
 
@@ -25110,9 +25110,89 @@ run(function()
 		if CrossHair.Enabled then updateCrossHair() end
 	end})
 	ImageId.Object.Visible = Mode.Value == 'Image'
+		if ImageId then ImageId.Object.Visible = value == 'Image' end
+		if CrossHair.Enabled then updateCrossHair() end
+	end})
+	ImageId = CrossHair:CreateTextBox({Name = 'Image ID', Placeholder = 'Roblox image ID or asset URL', Function = function()
+		if CrossHair.Enabled then updateCrossHair() end
+	end})
+	ImageId.Object.Visible = Mode.Value == 'Image'
 end)) then rawImage = 'rbxassetid://' .. rawImage end
 		image.Image = rawImage
-		image.Visible = Mode.Value == 'Image' and rawImage ~= '' and rawImage ~= 'rbxassetid://0'
+		local rawImage = ImageId and tostring(ImageId.Value or '') or ''
+		if rawImage:match('^%d+ and rawImage ~= '' and rawImage ~= 'rbxassetid://0'
+		for _, part in parts do
+			part.Visible = Mode.Value == 'Custom' and part.Visible
+		end
+	end
+
+	local function startCrossHair()
+		clearCrossHair()
+		gui = Instance.new('ScreenGui')
+		gui.Name = 'OnyxCrossHair'
+		gui.ResetOnSpawn = false
+		gui.IgnoreGuiInset = true
+		gui.DisplayOrder = 100
+		gui.Parent = vape.gui
+
+		holder = Instance.new('Frame')
+		holder.Name = 'CrossHair'
+		holder.AnchorPoint = Vector2.new(0.5, 0.5)
+		holder.Position = UDim2.fromScale(0.5, 0.5)
+		holder.Size = UDim2.fromOffset(200, 200)
+		holder.BackgroundTransparency = 1
+		holder.Parent = gui
+
+		image = Instance.new('ImageLabel')
+		image.Name = 'ImageCrossHair'
+		image.AnchorPoint = Vector2.new(0.5, 0.5)
+		image.Position = UDim2.fromScale(0.5, 0.5)
+		image.Size = UDim2.fromOffset(32, 32)
+		image.BackgroundTransparency = 1
+		image.Image = 'rbxassetid://0'
+		image.Visible = false
+		image.Parent = holder
+
+		for _, name in {'Top', 'Right', 'Bottom', 'Left', 'Dot'} do createPart(name) end
+		updateCrossHair()
+		renderConnection = runService.RenderStepped:Connect(function()
+			if not holder then return end
+			if FollowMouse.Enabled then
+				local mousePosition = inputService:GetMouseLocation()
+				holder.Position = UDim2.fromOffset(mousePosition.X, mousePosition.Y)
+			else
+				holder.Position = UDim2.fromScale(0.5, 0.5)
+			end
+		end)
+		CrossHair:Clean(renderConnection)
+	end
+
+	CrossHair = vape.Categories.Legit:CreateModule({
+		Name = 'CrossHair',
+		Function = function(callback)
+			if callback then
+				startCrossHair()
+				CrossHair:Clean(clearCrossHair)
+			else
+				clearCrossHair()
+			end
+		end,
+		Tooltip = 'Displays a customizable on-screen crosshair'
+	})
+
+	Length = CrossHair:CreateSlider({Name = 'Length', Min = 0, Max = 30, Default = 8, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
+	Thickness = CrossHair:CreateSlider({Name = 'Thickness', Min = 1, Max = 10, Default = 2, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
+	Gap = CrossHair:CreateSlider({Name = 'Gap', Min = 0, Max = 20, Default = 4, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
+	Dot = CrossHair:CreateSlider({Name = 'Dot', Min = 0, Max = 12, Default = 0, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
+	Rotation = CrossHair:CreateSlider({Name = 'Rotation', Min = 0, Max = 360, Default = 0, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
+	TStyle = CrossHair:CreateToggle({Name = 'T Style', Function = function() if CrossHair.Enabled then updateCrossHair() end end})
+	Outline = CrossHair:CreateToggle({Name = 'Outline', Default = true, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
+	FollowMouse = CrossHair:CreateToggle({Name = 'Follow Mouse', Function = function() if CrossHair.Enabled then updateCrossHair() end end})
+	Color = CrossHair:CreateColorSlider({Name = 'Color', DefaultHue = 0, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
+	Mode = CrossHair:CreateDropdown({Name = 'Mode', List = {'Custom', 'Image'}, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
+end)) then rawImage = 'rbxassetid://' .. rawImage end
+		image.Image = rawImage
+		image.Visible = Mode.Value == 'Image' and rawImage ~= '' and rawImage ~= 'rbxassetid://0' and rawImage ~= '' and rawImage ~= 'rbxassetid://0'
 		for _, part in parts do
 			part.Visible = Mode.Value == 'Custom' and part.Visible
 		end
