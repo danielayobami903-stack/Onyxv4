@@ -25110,9 +25110,7 @@ run(function()
 		if CrossHair.Enabled then updateCrossHair() end
 	end})
 	ImageId.Object.Visible = Mode.Value == 'Image'
-end)
-
-) then rawImage = 'rbxassetid://' .. rawImage end
+end)) then rawImage = 'rbxassetid://' .. rawImage end
 		image.Image = rawImage
 		image.Visible = Mode.Value == 'Image' and rawImage ~= '' and rawImage ~= 'rbxassetid://0'
 		for _, part in parts do
