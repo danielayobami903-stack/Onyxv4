@@ -9655,7 +9655,9 @@ run(function()
 				local anchored = HighHitreg.Enabled and lastStamp ~= nil and srv - lastStamp < 1 and #transit >= 1
 				local role, due = 'pair', nil
 				if anchored then
-					if BackupSend.Enabled and primary and not primary.ok and not primary.backedUp and now - primary.t >= 0.085 and now - primary.t < 0.4 then
+					-- the backup lands later on a high ping, so it waits a ping-dependent moment rather than a fixed one
+					local backupDelay = math.clamp(lplr:GetNetworkPing() * 0.5 + 0.06, 0.06, 0.12)
+					if BackupSend.Enabled and primary and not primary.ok and not primary.backedUp and now - primary.t >= backupDelay and now - primary.t < 0.4 then
 						role, due = 'backup', now
 					else
 						role = 'primary'
@@ -9664,11 +9666,12 @@ run(function()
 						due = math.max(now + (aim - srv), lastPrimary + floor * 0.95)
 					end
 				else
-					due = (now - lastSent > 0.35) and now or lastSent + (floor + 0.0083) / 2
+					due = (now - lastSent > 0.35) and now or lastSent + (floor + 0.004) / 2
 				end
 				local left = due - now
 				if left > 0 then
-					if left < math.min(frame, TICK) then
+					-- spin for up to one tick regardless of frame rate, so low fps never skips a close send
+					if left <= TICK then
 						repeat until os.clock() >= due
 					else
 						return
