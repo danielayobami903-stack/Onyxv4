@@ -24981,9 +24981,18 @@ end)
 
 run(function()
 	local CrossHair
-	local Length, Thickness, Gap, Dot, Rotation, TStyle, Outline, FollowMouse, Color, Mode
+	local Length, Thickness, Gap, Dot, Rotation, TStyle, Outline, FollowMouse, Color, Mode, Image, ImageId
 	local gui, holder, image, renderConnection
 	local parts = {}
+	local customControls = {}
+	local function setModeVisibility()
+		local isCustom = Mode.Value == 'Custom'
+		for _, control in customControls do
+			control.Object.Visible = isCustom
+		end
+		Image.Object.Visible = not isCustom
+		ImageId.Object.Visible = not isCustom and Image.Value == 'Image ID'
+	end
 
 	local function clearCrossHair()
 		if renderConnection then renderConnection:Disconnect(); renderConnection = nil end
@@ -25101,7 +25110,19 @@ run(function()
 	Outline = CrossHair:CreateToggle({Name = 'Outline', Default = true, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
 	FollowMouse = CrossHair:CreateToggle({Name = 'Follow Mouse', Function = function() if CrossHair.Enabled then updateCrossHair() end end})
 	Color = CrossHair:CreateColorSlider({Name = 'Color', DefaultHue = 0, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
-	Mode = CrossHair:CreateDropdown({Name = 'Mode', List = {'Custom', 'Image'}, Function = function() if CrossHair.Enabled then updateCrossHair() end end})
+	customControls = {Length, Thickness, Gap, Dot, Rotation, TStyle, Outline, FollowMouse, Color}
+	Mode = CrossHair:CreateDropdown({Name = 'Mode', List = {'Custom', 'Image'}, Default = 'Custom', Function = function()
+		setModeVisibility()
+		if CrossHair.Enabled then updateCrossHair() end
+	end})
+	Image = CrossHair:CreateDropdown({Name = 'Image', List = {'PC', 'Mobile', 'Shiftlock', 'Turret', 'Image ID'}, Default = 'PC', Function = function()
+		setModeVisibility()
+		if CrossHair.Enabled then updateCrossHair() end
+	end})
+	ImageId = CrossHair:CreateTextBox({Name = 'Image ID', Placeholder = 'Roblox image ID', Function = function()
+		if CrossHair.Enabled then updateCrossHair() end
+	end})
+	setModeVisibility()
 end)
 
 run(function()
