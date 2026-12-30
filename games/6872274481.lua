@@ -25178,6 +25178,207 @@ run(function()
 end)
 
 run(function()
+	local CrosshairPlace
+	local HoldToPlace
+	local PlaceCPS
+	local CrosshairPreview
+	local AutoBridgeFallback
+	local playerGui = lplr:FindFirstChildOfClass('PlayerGui')
+	local buildImageId = '129776989005769'
+	local rayData = {ray = nil}
+	local activeInput
+	local holdConnection
+	local originalAutoBridge, hookedAutoBridge, blockPlacer
+	local originalGetMouseInfo, hookedGetMouseInfo, blockSelector
+
+	pcall(function()
+		local imageData = bedwars.Instances.Images.ui
+		local mobileId = imageData.mobile_controls.mobile_crosshairs
+		if type(mobileId) == 'string' then buildImageId = mobileId:match('%d+') or buildImageId end
+	end)
+
+	local function getCrosshairRay()
+		local camera = workspace.CurrentCamera
+		if not camera then return nil end
+		local size = camera.ViewportSize
+		return camera:ViewportPointToRay(size.X * 0.5, size.Y * 0.5)
+	end
+
+	local function isBuildImage(object)
+		return (object:IsA('ImageLabel') or object:IsA('ImageButton'))
+			and object.Image:find(buildImageId, 1, true) ~= nil
+	end
+
+	local function isAutoBridgeButton(object)
+		if not object:IsA('GuiButton') then return false end
+		if isBuildImage(object) then return true end
+		for _, child in object:GetDescendants() do
+			if isBuildImage(child) then return true end
+		end
+		return false
+	end
+
+	local function stopHold()
+		activeInput = nil
+		if holdConnection then holdConnection:Disconnect(); holdConnection = nil end
+	end
+
+	local function placeAtCrosshair()
+		if not CrosshairPlace.Enabled or not bedwars.Storage.Hand or bedwars.Storage.Hand.Type ~= 'block' then return end
+		local app = bedwars.Controllers.AppController
+		if app and app:isLayerOpen(bedwars.Instances.Layers.MAIN) then return end
+		local placement = bedwars.Controllers.BlockPlacementController
+		local placer = placement and placement.blockPlacer
+		if not placer or placement.disabled then return end
+		local casting = lplr:GetAttribute('IsCasting')
+		if casting and casting ~= 0 and casting ~= '' then return end
+		local cps = bedwars.Controllers.BlockCpsController
+		local lastPlace = cps and cps.lastPlaceTimestamp or 0
+		local now = workspace:GetServerTimeNow()
+		if now - lastPlace < 1 / math.max(PlaceCPS.Value, 1) then return end
+		local knockback = bedwars.Controllers.KnockbackController
+		local lastKnockback = knockback and knockback:getLastKnockbackTime() or 0
+		task.spawn(placer.autoBridge, placer, now - lastKnockback >= 0.2)
+	end
+
+	local function startHold(inputObject)
+		stopHold()
+		if not HoldToPlace.Enabled then return end
+		activeInput = inputObject
+		placeAtCrosshair()
+		local interval = 1 / math.max(PlaceCPS.Value, 1)
+		local nextPlace = os.clock() + interval
+		holdConnection = runService.Heartbeat:Connect(function()
+			if not CrosshairPlace.Enabled or not HoldToPlace.Enabled then stopHold(); return end
+			local now = os.clock()
+			if now >= nextPlace then
+				interval = 1 / math.max(PlaceCPS.Value, 1)
+				nextPlace = math.max(nextPlace + interval, now - interval)
+				placeAtCrosshair()
+			end
+		end)
+	end
+
+	local function unhookAll()
+		stopHold()
+		if blockPlacer and hookedAutoBridge and blockPlacer.autoBridge == hookedAutoBridge then
+			blockPlacer.autoBridge = originalAutoBridge
+		end
+		if blockSelector and hookedGetMouseInfo and blockSelector.getMouseInfo == hookedGetMouseInfo then
+			blockSelector.getMouseInfo = originalGetMouseInfo
+		end
+		originalAutoBridge, hookedAutoBridge, blockPlacer = nil, nil, nil
+		originalGetMouseInfo, hookedGetMouseInfo, blockSelector = nil, nil, nil
+	end
+
+	local function hookMobileButton(button, hooked)
+		local target = button
+		if not target:IsA('GuiButton') then
+			if not isBuildImage(button) then return end
+			target = button:FindFirstAncestorWhichIsA('GuiButton')
+		end
+		if not target or hooked[target] or not isAutoBridgeButton(target) then return end
+		hooked[target] = true
+		CrosshairPlace:Clean(target.InputBegan:Connect(function(inputObject)
+			if inputObject.UserInputType == Enum.UserInputType.Touch
+				or inputObject.UserInputType == Enum.UserInputType.MouseButton1 then startHold(inputObject) end
+		end))
+		CrosshairPlace:Clean(target.Destroying:Once(function() hooked[target] = nil; stopHold() end))
+	end
+
+	CrosshairPlace = vape.Categories.World:CreateModule({
+		Name = 'CrosshairPlace',
+		Function = function(enabled)
+			if not enabled then unhookAll(); return end
+			local placer = bedwars.Controllers.BlockPlacer
+			if type(placer) == 'table' and type(placer.autoBridge) == 'function' then
+				local original = placer.autoBridge
+				blockPlacer, originalAutoBridge = placer, original
+				hookedAutoBridge = function(self, ...)
+					if not CrosshairPlace.Enabled then return original(self, ...) end
+					local ray = getCrosshairRay()
+					local selector = self and self.clientManager and self.clientManager:getBlockSelector()
+					if ray and selector then
+						rayData.ray = ray
+						local result = selector:getMouseInfo(0, rayData)
+						rayData.ray = nil
+						if result and result.placementPosition == result.placementPosition then
+							return self:placeBlock(result.placementPosition, result)
+						end
+					end
+					if AutoBridgeFallback.Enabled then return original(self, ...) end
+					return nil
+				end
+				placer.autoBridge = hookedAutoBridge
+			end
+
+			local selector = bedwars.Controllers.BlockSelector
+			if type(selector) == 'table' and type(selector.getMouseInfo) == 'function' then
+				local original = selector.getMouseInfo
+				blockSelector, originalGetMouseInfo = selector, original
+				hookedGetMouseInfo = function(self, mode, data, ...)
+					if CrosshairPlace.Enabled and CrosshairPreview.Enabled and mode == 0
+						and (type(data) ~= 'table' or data.ray == nil) then
+						local ray = getCrosshairRay()
+						if ray then
+							local cloned = type(data) == 'table' and table.clone(data) or {}
+							cloned.ray = ray
+							data = cloned
+						end
+					end
+					return original(self, mode, data, ...)
+				end
+				selector.getMouseInfo = hookedGetMouseInfo
+			end
+
+			local hookedButtons = {}
+			local function watchMobileUI(object)
+				if object.Name ~= 'MobileUI' then return end
+				for _, child in object:GetDescendants() do hookMobileButton(child, hookedButtons) end
+				CrosshairPlace:Clean(object.DescendantAdded:Connect(function(child)
+					hookMobileButton(child, hookedButtons)
+				end))
+			end
+			if playerGui then
+				for _, child in playerGui:GetChildren() do watchMobileUI(child) end
+				CrosshairPlace:Clean(playerGui.ChildAdded:Connect(watchMobileUI))
+			end
+			CrosshairPlace:Clean(inputService.InputEnded:Connect(function(inputObject)
+				if activeInput and (inputObject == activeInput
+					or (inputObject.UserInputType == Enum.UserInputType.MouseButton1
+						and activeInput.UserInputType == Enum.UserInputType.MouseButton1)) then stopHold() end
+			end))
+			CrosshairPlace:Clean(unhookAll)
+		end,
+		Tooltip = 'Mobile: places blocks where your crosshair is aiming while holding Auto Bridge'
+	})
+
+	HoldToPlace = CrosshairPlace:CreateToggle({
+		Name = 'Hold to place',
+		Default = true,
+		Function = function(enabled) if not enabled then stopHold() end end,
+		Tooltip = 'Keeps placing blocks at your crosshair while holding Auto Bridge'
+	})
+	PlaceCPS = CrosshairPlace:CreateSlider({
+		Name = 'Place CPS',
+		Min = 1,
+		Max = 20,
+		Default = 12
+	})
+	CrosshairPreview = CrosshairPlace:CreateToggle({
+		Name = 'Crosshair preview',
+		Default = true,
+		Tooltip = 'Moves the block placement outline to your crosshair on mobile'
+	})
+	AutoBridgeFallback = CrosshairPlace:CreateToggle({
+		Name = 'Auto bridge fallback',
+		Default = false,
+		Tooltip = 'Uses normal Auto Bridge when your crosshair is not aiming at a valid block'
+	})
+	vape:Clean(unhookAll)
+end)
+
+run(function()
 	local ContractKits
 	local icons = {}
 
