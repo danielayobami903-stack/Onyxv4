@@ -9524,7 +9524,7 @@ run(function()
 				for _, q in ipairs(transit) do
 					table.insert(deviations, math.abs(q - mid))
 				end
-				margin = math.clamp(median(deviations) * 1.4826 * 0.8, 0, 0.005)
+				margin = math.clamp(median(deviations) * 1.4826 * 0.8, 0, 0.003)
 			end
 
 			local function landed(victim)
@@ -9547,7 +9547,7 @@ run(function()
 					local q = stamp - best.srv
 					if q > 0 and q < math.max(0.5, lplr:GetNetworkPing() * 2) then
 						table.insert(transit, q)
-						if #transit > 12 then table.remove(transit, 1) end
+						if #transit > 8 then table.remove(transit, 1) end
 						updateMargin()
 					end
 				end
@@ -9558,13 +9558,13 @@ run(function()
 						onTime += 1
 						if AutoOffset.Enabled and onTime >= 6 then
 							onTime = 0
-							shift = math.max(shift - 0.0004, -0.012)
+							shift = math.max(shift - 0.0006, -0.015)
 						end
 					else
 						stats.late += 1
 						onTime = 0
 						if AutoOffset.Enabled then
-							shift = math.max(shift - 0.0004 * math.clamp(gap - loTicks, 0, 4), -0.012)
+							shift = math.max(shift - 0.0006 * math.clamp(gap - loTicks, 0, 4), -0.015)
 						end
 					end
 				end
@@ -9574,7 +9574,7 @@ run(function()
 			-- a timed send that never landed while a later hit did arrived too early, so move later
 			local function judge()
 				local clock = os.clock()
-				local settle = math.clamp(lplr:GetNetworkPing() * 2 + 0.25, 0.5, 0.8)
+				local settle = math.clamp(lplr:GetNetworkPing() * 2 + 0.25, 0.4, 0.8)
 				for _, rec in ipairs(log) do
 					if rec.role == 'primary' and not rec.ok and not rec.judged and clock - rec.t > settle then
 						rec.judged = true
@@ -9582,7 +9582,7 @@ run(function()
 						local hum = body and body.Parent and body:FindFirstChildOfClass('Humanoid')
 						if hum and hum.Health > 0 and lastStamp and lastStamp > rec.srv + 0.05 then
 							stats.rejected += 1
-							if AutoOffset.Enabled then shift = math.min(shift + 0.0025, 0.012) end
+							if AutoOffset.Enabled then shift = math.min(shift + 0.0035, 0.015) end
 						end
 					end
 				end
@@ -9642,7 +9642,7 @@ run(function()
 			local function strike(root, weapon, meta, reachable)
 				local base = (type(meta.sword.attackSpeed) == 'number' and meta.sword.attackSpeed > 0) and meta.sword.attackSpeed or 0.3
 				local speed = base * core.furyMultiplier()
-				local lo = math.max(math.floor(speed * 0.95 / TICK + 0.5), 1)
+				local lo = math.max(math.floor(speed / TICK + 0.5), 1)
 				local floor = math.max(lo * TICK, realFloor or 0)
 				loTicks = math.max(math.floor(floor / TICK + 0.5), 1)
 				local now = os.clock()
@@ -9659,17 +9659,17 @@ run(function()
 				local role, due = 'pair', nil
 				if anchored then
 					-- the backup lands later on a high ping, so it waits a ping-dependent moment rather than a fixed one
-					local backupDelay = math.clamp(lplr:GetNetworkPing() * 0.5 + 0.06, 0.06, 0.12)
+					local backupDelay = math.clamp(lplr:GetNetworkPing() * 0.5 + 0.06, 0.06, 0.1)
 					if BackupSend.Enabled and primary and not primary.ok and not primary.backedUp and now - primary.t >= backupDelay and now - primary.t < 0.4 then
 						role, due = 'backup', now
 					else
 						role = 'primary'
 						local q = quantile(transit, 0.25)
 						local aim = lastStamp + floor - q + shift + margin + TimingOffset.Value / 1000
-						due = math.max(now + (aim - srv), lastPrimary + floor * 0.9)
+						due = math.max(now + (aim - srv), lastPrimary + floor * 0.85)
 					end
 				else
-					due = (now - lastSent > 0.35) and now or lastSent + (floor + 0.004) / 2
+					due = (now - lastSent > 0.3) and now or lastSent + (floor + 0.002) / 2
 				end
 				local left = due - now
 				if left > 0 then
