@@ -25080,7 +25080,7 @@ run(function()
 	end
 
 	CrossHair = vape.Categories.Legit:CreateModule({
-		Name = 'Cross Hair',
+		Name = 'CrossHair',
 		Function = function(callback)
 			if callback then
 				startCrossHair()
