@@ -24993,10 +24993,25 @@ run(function()
 	local cK
 	local cM
 	local cN = {}
+	-- Resolve BedWars image references safely so missing paths cannot prevent registration.
+	local function getBedWarsImage(...)
+		local current = BedWars
+		for _, key in {...} do
+			if type(current) ~= 'table' then return 'rbxassetid://0' end
+			current = current[key]
+		end
+		return current or 'rbxassetid://0'
+	end
+	local function getViewmodelController()
+		local ok, controller = pcall(function()
+			return BedWars.Controllers.ViewmodelController
+		end)
+		return ok and controller or nil
+	end
 	local cO = {
-		PC = BedWars.Instances.Images.ui.hud.viewmodel_crosshair,
-		Mobile = BedWars.Instances.Images.ui.mobile_controls.mobile_crosshairs,
-		Turret = BedWars.Instances.Images.ui.common.turret_crosshair,
+		PC = getBedWarsImage('Instances', 'Images', 'ui', 'hud', 'viewmodel_crosshair'),
+		Mobile = getBedWarsImage('Instances', 'Images', 'ui', 'mobile_controls', 'mobile_crosshairs'),
+		Turret = getBedWarsImage('Instances', 'Images', 'ui', 'common', 'turret_crosshair'),
 		['Mouse lock'] = 'rbxasset://textures/MouseLockedCursor.png'
 	}
 	local function Draw()
@@ -25081,7 +25096,7 @@ run(function()
 						if c0 < 1 / 30 then return end
 						c0 = 0
 					end
-					local ViewmodelController = BedWars.Controllers.ViewmodelController
+					local ViewmodelController = getViewmodelController()
 					local c3 = ViewmodelController ~= nil and ViewmodelController.crosshair ~= nil and not ViewmodelController.shiftlockActive
 					local c4 = (cT and UserInputService.MouseIconEnabled) or c3
 					if cU ~= c4 then
@@ -25114,7 +25129,7 @@ run(function()
 				cJ, cK, cM = nil, nil, nil
 				table.clear(cN)
 			end
-			local ViewmodelController = BedWars.Controllers.ViewmodelController
+			local ViewmodelController = getViewmodelController()
 			if ViewmodelController and ViewmodelController.crosshair then
 				ViewmodelController:hideCrosshair()
 				ViewmodelController:showCrosshair()
