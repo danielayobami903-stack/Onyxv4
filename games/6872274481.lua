@@ -24987,6 +24987,7 @@ run(function()
 	local cr = {Ui = {Gui = vape.gui}, Legit = vape.Categories.Legit}
 	local cs = {UserInputService = inputService, RunService = runService}
 	local ct
+	local cO
 	local cu, cv, cw, cx
 	local cy, cz, cA, cB, cC, cD, cE, cF, cG, cH, cI
 	local cJ
@@ -25008,51 +25009,12 @@ run(function()
 		end)
 		return ok and controller or nil
 	end
-	local cO = {
+	cO = {
 		PC = getBedWarsImage('Instances', 'Images', 'ui', 'hud', 'viewmodel_crosshair'),
 		Mobile = getBedWarsImage('Instances', 'Images', 'ui', 'mobile_controls', 'mobile_crosshairs'),
 		Turret = getBedWarsImage('Instances', 'Images', 'ui', 'common', 'turret_crosshair'),
 		['Mouse lock'] = 'rbxasset://textures/MouseLockedCursor.png'
 	}
-	local function Draw()
-		if not (cJ and cK and cM and cy and cz and cA and cB and cC and cD and cE and cF and cG) then
-			return
-		end
-		local cP = cz.Value
-		local cQ = cA.Value
-		local cR = cy.Value
-		local cS = 100 - math.floor(cP / 2)
-		local cT = cS + cP
-		local cU = cQ == 0 and cR > 0 and math.max(cC.Value, cP) or cC.Value
-		local cV = math.floor(100 + (cP % 2 - cU) / 2)
-		local cW = Color3.fromHSV(cG.Hue, cG.Sat, cG.Value)
-		local c0 = Color3.fromHSV(cE.Hue, cE.Sat, cE.Value)
-		local c1 = cD.Enabled
-		local c2 = cR > 0
-		cJ.Rotation = cB.Value
-		cK.Visible = cF.Enabled
-		cK.GroupTransparency = 1 - cG.Opacity
-		cM.GroupTransparency = 1 - cE.Opacity
-		local c3, c4, c5, c6 = cS, cS - cQ - cR, cP, cR
-		local c7, c8, c9, da = cS, cT + cQ, cP, cR
-		local db, dc, dd, de = cS - cQ - cR, cS, cR, cP
-		local df, dg, dh, di = cT + cQ, cS, cR, cP
-		local dj, dk, dl, dm = cV, cV, cU, cU
-		local dn = {c3, c7, db, df, dj}
-		local dp = {c4, c8, dc, dg, dk}
-		local dq = {c5, c9, dd, dh, dl}
-		local dr = {c6, da, de, di, dm}
-		for ds, dt in cN do
-			local du = ds <= 5
-			local dv = du and ds or (ds - 5)
-			local dw = du and 1 or 0
-			local dx = dw * 2
-			dt.Position = UDim2.fromOffset(dn[dv] - dw, dp[dv] - dw)
-			dt.Size = UDim2.fromOffset(dq[dv] + dx, dr[dv] + dx)
-			dt.Visible = if dv == 5 then cU > 0 else c2 and not (c1 and dv == 1)
-			dt.BackgroundColor3 = du and cW or c0
-		end
-	end
 	ct = vape.Categories.Legit:CreateModule({
 		Name = 'CrossHair',
 		Function = function(cP)
@@ -25137,6 +25099,45 @@ run(function()
 		end,
 		Tooltip = 'Swaps the first person crosshair for a game image or one you build yourself'
 	})
+	local function Draw()
+		if not (cJ and cK and cM and cy and cz and cA and cB and cC and cD and cE and cF and cG) then
+			return
+		end
+		local cP = cz.Value
+		local cQ = cA.Value
+		local cR = cy.Value
+		local cS = 100 - math.floor(cP / 2)
+		local cT = cS + cP
+		local cU = cQ == 0 and cR > 0 and math.max(cC.Value, cP) or cC.Value
+		local cV = math.floor(100 + (cP % 2 - cU) / 2)
+		local cW = Color3.fromHSV(cG.Hue, cG.Sat, cG.Value)
+		local c0 = Color3.fromHSV(cE.Hue, cE.Sat, cE.Value)
+		local c1 = cD.Enabled
+		local c2 = cR > 0
+		cJ.Rotation = cB.Value
+		cK.Visible = cF.Enabled
+		cK.GroupTransparency = 1 - cG.Opacity
+		cM.GroupTransparency = 1 - cE.Opacity
+		local c3, c4, c5, c6 = cS, cS - cQ - cR, cP, cR
+		local c7, c8, c9, da = cS, cT + cQ, cP, cR
+		local db, dc, dd, de = cS - cQ - cR, cS, cR, cP
+		local df, dg, dh, di = cT + cQ, cS, cR, cP
+		local dj, dk, dl, dm = cV, cV, cU, cU
+		local dn = {c3, c7, db, df, dj}
+		local dp = {c4, c8, dc, dg, dk}
+		local dq = {c5, c9, dd, dh, dl}
+		local dr = {c6, da, de, di, dm}
+		for ds, dt in cN do
+			local du = ds <= 5
+			local dv = du and ds or (ds - 5)
+			local dw = du and 1 or 0
+			local dx = dw * 2
+			dt.Position = UDim2.fromOffset(dn[dv] - dw, dp[dv] - dw)
+			dt.Size = UDim2.fromOffset(dq[dv] + dx, dr[dv] + dx)
+			dt.Visible = if dv == 5 then cU > 0 else c2 and not (c1 and dv == 1)
+			dt.BackgroundColor3 = du and cW or c0
+		end
+	end
 	cu = ct:CreateDropdown({
 		Name = 'Mode',
 		List = {'Custom', 'Image'},
