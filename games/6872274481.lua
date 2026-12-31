@@ -24983,8 +24983,9 @@ end)
 
 
 run(function()
-	local Cat = {Ui = {Gui = vape.gui}}
-	local Services = {UserInputService = inputService, RunService = runService}
+	-- CatVape CrossHair source; only Onyxv4 bindings are adapted.
+	local cr = {Ui = {Gui = vape.gui}, Legit = vape.Categories.Legit}
+	local cs = {UserInputService = inputService, RunService = runService}
 	local ct
 	local cu, cv, cw, cx
 	local cy, cz, cA, cB, cC, cD, cE, cF, cG, cH, cI
