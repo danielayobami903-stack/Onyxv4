@@ -7180,7 +7180,7 @@ run(function()
         elseif bedwars.SwordController then
             bedwars.SwordController.lastAttack = srvNow
         end
-        return true
+        return true, v
     end
     store.kaV2 = {
         attempt = attemptFire,
@@ -7863,10 +7863,10 @@ run(function()
 					end
 					local target = fury and interval or interval - math.min(dt * 0.5, interval * 0.06)
 					if now - lastSrv >= target then
-						local ok, sent = pcall(core.attempt)
+						local ok, sent, target = pcall(core.attempt)
 						if ok and sent then
-							if store.aeroFastHits and store.KillauraTarget then
-								store.aeroFastHits(store.KillauraTarget, KillAuraV2, now, interval, fury)
+							if store.aeroFastHits and target then
+								store.aeroFastHits(target, KillAuraV2, now, interval, fury)
 							end
 							noteSend()
 							lastSrv = fury and now or math.max(lastSrv + interval, now)
@@ -8433,7 +8433,7 @@ run(function()
 				store.attackReachUpdate = tick() + 1
 				if store.aeroFastHits and lastLead and entitylib.isAlive then
 					local srvNow = workspace:GetServerTimeNow()
-					store.aeroFastHits(lastLead, KillAuraV3, srvNow, 0.296, false)
+					store.aeroFastHits(lastLead, KillAuraV3, srvNow, 0.296, core.furyMultiplier() < 1)
 				end
 			end
 
