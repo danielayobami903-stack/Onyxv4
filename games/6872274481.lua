@@ -13747,9 +13747,6 @@ run(function()
 		billboard.ClipsDescendants = false
 		billboard.Adornee = lootHandle
 		
-		local blur = addBlur(billboard)
-		blur.Visible = true 
-		
 		local iconImage = getProperIcon(config.icon)
 		
 		if iconImage then
@@ -13757,8 +13754,7 @@ run(function()
 			image.Size = UDim2.fromOffset(40, 40)
 			image.Position = UDim2.fromScale(0.5, 0.5)
 			image.AnchorPoint = Vector2.new(0.5, 0.5)
-			image.BackgroundColor3 = Color3.new(0, 0, 0) 
-			image.BackgroundTransparency = 0.3 
+			image.BackgroundTransparency = 1 
 			image.BorderSizePixel = 0
 			image.Image = iconImage
 			image.Parent = billboard
@@ -13786,8 +13782,7 @@ run(function()
 			frame.Size = UDim2.fromOffset(40, 40)
 			frame.Position = UDim2.fromScale(0.5, 0.5)
 			frame.AnchorPoint = Vector2.new(0.5, 0.5)
-			frame.BackgroundColor3 = Color3.new(0, 0, 0) 
-			frame.BackgroundTransparency = 0.3 
+			frame.BackgroundTransparency = 1 
 			frame.BorderSizePixel = 0
 			frame.Parent = billboard
 			
