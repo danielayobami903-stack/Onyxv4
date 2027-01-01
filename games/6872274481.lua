@@ -35713,3 +35713,222 @@ run(function()
         end
     })
 end)
+
+run(function()
+	-- ChimneyESP (Santa kit) - UNVERIFIED detection: the exact CollectionService
+	-- tag and instance names for chimneys/presents in this game were NOT confirmed
+	-- (no live session available). Adjust CHIMNEY_TAGS/CHIMNEY_KEYWORDS/PRESENT_KEYWORDS
+	-- below to match what you find in-game (Workspace parts named like "Chimney",
+	-- or tagged 'chimney'/'santa_chimney'). Presents are counted from ItemDrop
+	-- tagged instances whose name contains a present keyword.
+	local ChimneyESP
+	local ChimneyToggle
+	local ShowCountToggle
+	local Background
+	local Color
+	local Reference = {}
+	local Folder = Instance.new('Folder')
+	Folder.Parent = vape.gui
+
+	local CHIMNEY_TAGS = {'chimney', 'santa_chimney', 'santa'}
+	local CHIMNEY_KEYWORDS = {'chimney', 'santa'}
+	local PRESENT_KEYWORDS = {'present', 'gift', 'christmas'}
+
+	local function isChimney(obj)
+		if not obj or not obj.Parent then return false end
+		for _, t in ipairs(obj:GetTags()) do
+			for _, ct in ipairs(CHIMNEY_TAGS) do
+				if t:lower() == ct then return true end
+			end
+		end
+		local n = obj.Name:lower()
+		for _, k in ipairs(CHIMNEY_KEYWORDS) do
+			if n:find(k, 1, true) then return true end
+		end
+		return false
+	end
+
+	local function isPresentName(name)
+		local n = tostring(name):lower()
+		for _, k in ipairs(PRESENT_KEYWORDS) do
+			if n:find(k, 1, true) then return true end
+		end
+		return false
+	end
+
+	local function getPresentIcon()
+		local ok, icon = pcall(function() return bedwars.getIcon({itemType = 'present'}, true) end)
+		if ok and type(icon) == 'string' and icon ~= '' then return icon end
+		ok, icon = pcall(function() return bedwars.getIcon({itemType = 'gift'}, true) end)
+		if ok and type(icon) == 'string' and icon ~= '' then return icon end
+		return 'rbxassetid://9166206101' -- santa kit icon fallback
+	end
+
+	local function getChimneyPart(obj)
+		if obj:IsA('BasePart') then return obj end
+		if obj:IsA('Model') then
+			return obj.PrimaryPart or obj:FindFirstChildWhichIsA('BasePart')
+		end
+		return nil
+	end
+
+	local function countPresents(chimney)
+		local part = getChimneyPart(chimney)
+		if not part then return 0 end
+		local count = 0
+		for _, inst in ipairs(collectionService:GetTagged('ItemDrop')) do
+			if isPresentName(inst.Name) then
+				local handle = inst:FindFirstChild('Handle') or (inst:IsA('BasePart') and inst)
+				if handle then
+					local ok, d = pcall(function() return (handle.Position - part.Position).Magnitude end)
+					if ok and d < 25 then count += 1 end
+				end
+			end
+		end
+		return count
+	end
+
+	local function AddedChimney(obj)
+		if Reference[obj] then return end
+		local part = getChimneyPart(obj)
+		if not part then return end
+
+		local billboard = Instance.new('BillboardGui')
+		billboard.Parent = Folder
+		billboard.Name = 'chimney'
+		billboard.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
+		billboard.Size = UDim2.fromOffset(40, 40)
+		billboard.AlwaysOnTop = true
+		billboard.ClipsDescendants = false
+		billboard.Adornee = part
+
+		local image = Instance.new('ImageLabel')
+		image.Size = UDim2.fromOffset(40, 40)
+		image.Position = UDim2.fromScale(0.5, 0.5)
+		image.AnchorPoint = Vector2.new(0.5, 0.5)
+		image.BackgroundTransparency = 1
+		image.BorderSizePixel = 0
+		image.Image = getPresentIcon()
+		image.Parent = billboard
+
+		local amt = Instance.new('TextLabel')
+		amt.Name = 'Amt'
+		amt.AnchorPoint = Vector2.new(1, 1)
+		amt.Position = UDim2.new(1, -1, 1, -1)
+		amt.Size = UDim2.fromOffset(40, 14)
+		amt.BackgroundTransparency = 1
+		amt.TextColor3 = Color3.fromRGB(255, 255, 255)
+		amt.TextStrokeTransparency = 0.4
+		amt.TextSize = 13
+		amt.Font = Enum.Font.GothamBold
+		amt.TextXAlignment = Enum.TextXAlignment.Right
+		amt.TextYAlignment = Enum.TextYAlignment.Bottom
+		amt.Parent = image
+
+		local sc = Instance.new('UIScale')
+		sc.Name = 'ChimneyScale'
+		sc.Scale = 1
+		sc.Parent = image
+
+		Reference[obj] = { billboard = billboard, image = image, amt = amt }
+	end
+
+	local function RemovedChimney(obj)
+		if Reference[obj] then
+			if Reference[obj].billboard then Reference[obj].billboard:Destroy() end
+			Reference[obj] = nil
+		end
+	end
+
+	local function refresh()
+		if not ChimneyESP or not ChimneyESP.Enabled then return end
+		for obj, ref in pairs(Reference) do
+			if not obj or not obj.Parent then
+				RemovedChimney(obj)
+			else
+				if ShowCountToggle and ShowCountToggle.Enabled and ref.amt then
+					ref.amt.Text = tostring(countPresents(obj))
+				elseif ref.amt then
+					ref.amt.Text = ''
+				end
+				if ref.billboard then
+					ref.billboard.Enabled = (ChimneyToggle and ChimneyToggle.Enabled) ~= false
+				end
+				if ref.image and Background and Background.Enabled then
+					-- keep configured
+				end
+			end
+		end
+	end
+
+	ChimneyESP = vape.Categories.Render:CreateModule({
+		Name = 'ChimneyESP',
+		Function = function(callback)
+			local aeroAlive = newRun(ChimneyESP)
+			if callback then
+				for _, v in ipairs(collectionService:GetTagged('chimney')) do AddedChimney(v) end
+				for _, v in ipairs(workspace:GetDescendants()) do
+					if isChimney(v) then AddedChimney(v) end
+				end
+				ChimneyESP:Clean(collectionService:GetInstanceAddedSignal('chimney'):Connect(function(v) if isChimney(v) then AddedChimney(v) end end))
+				ChimneyESP:Clean(workspace.DescendantAdded:Connect(function(v) if isChimney(v) then AddedChimney(v) end end))
+				ChimneyESP:Clean(workspace.DescendantRemoving:Connect(function(v) if Reference[v] then RemovedChimney(v) end end))
+				cleanThread(ChimneyESP, task.spawn(function()
+					while aeroAlive() do
+						task.wait(0.5)
+						if not ChimneyESP.Enabled then break end
+						refresh()
+					end
+				end))
+			else
+				for obj in pairs(Reference) do RemovedChimney(obj) end
+				table.clear(Reference)
+			end
+		end,
+		Tooltip = 'esp for santa chimneys showing present icons (detection unverified)'
+	})
+
+	ChimneyToggle = ChimneyESP:CreateToggle({
+		Name = 'Chimneys',
+		Function = function() refresh() end,
+		Default = true
+	})
+
+	ShowCountToggle = ChimneyESP:CreateToggle({
+		Name = 'Show Count',
+		Function = function() refresh() end,
+		Default = true,
+		Tooltip = 'count presents near each chimney'
+	})
+
+	Background = ChimneyESP:CreateToggle({
+		Name = 'Background',
+		Function = function(callback)
+			for _, ref in pairs(Reference) do
+				if ref.image then ref.image.BackgroundTransparency = callback and 0.3 or 1 end
+			end
+		end,
+		Default = false
+	})
+
+	Color = ChimneyESP:CreateColorSlider({
+		Name = 'Background Color',
+		DefaultValue = 0,
+		DefaultOpacity = 0.3,
+		Function = function(hue, sat, val, opacity)
+			for _, ref in pairs(Reference) do
+				if ref.image then
+					ref.image.BackgroundColor3 = Color3.fromHSV(hue, sat, val)
+					ref.image.BackgroundTransparency = 1 - opacity
+				end
+			end
+		end,
+		Darker = true
+	})
+
+	task.defer(function()
+		if Color and Color.Object then
+			Color.Object.Visible = Background.Enabled
+		end
+	end)
+end)
