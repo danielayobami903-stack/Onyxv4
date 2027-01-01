@@ -7157,10 +7157,8 @@ run(function()
             return gate('attack remote missing or zero distance')
         end
         noteSend()
-        if FastHitsK and FastHitsK.Enabled and store.fastHits then
-            store.fastHits.shoot(v, selfPos, FastHitsList and (FastHitsList.ListEnabled or FastHitsList.Value) or {'arrow', 'snowball'}, FastHitsRate and FastHitsRate.Value or 0.05)
-        end
         local srvNow = workspace:GetServerTimeNow()
+        if store.aeroFastHits then store.aeroFastHits(v, Killaura, srvNow, kaPeriod, kaFuryActive) end
         store.attackReach = (dist * 100) // 1 / 100
         store.attackReachUpdate = tick() + 1
         kaLastRealSend = srvNow
@@ -7867,6 +7865,9 @@ run(function()
 					if now - lastSrv >= target then
 						local ok, sent = pcall(core.attempt)
 						if ok and sent then
+							if store.aeroFastHits and store.KillauraTarget then
+								store.aeroFastHits(store.KillauraTarget, KillAuraV2, now, interval, fury)
+							end
 							noteSend()
 							lastSrv = fury and now or math.max(lastSrv + interval, now)
 							lastSent = now
@@ -8430,8 +8431,9 @@ run(function()
 					pcall(core.visual, weapon, meta)
 				end
 				store.attackReachUpdate = tick() + 1
-				if FastHitsV3.Enabled and store.fastHits and lastLead and entitylib.isAlive then
-					store.fastHits.shoot(lastLead, entitylib.character.RootPart.Position, FastHitsListV3.ListEnabled or FastHitsListV3.Value or {'arrow', 'snowball'}, FastHitsRateV3.Value)
+				if store.aeroFastHits and lastLead and entitylib.isAlive then
+					local srvNow = workspace:GetServerTimeNow()
+					store.aeroFastHits(lastLead, KillAuraV3, srvNow, 0.296, false)
 				end
 			end
 
@@ -9116,6 +9118,10 @@ run(function()
 					end
 				end
 				if sent == 0 then return end
+				if store.aeroFastHits and reachable[1] then
+					local srvNow = workspace:GetServerTimeNow()
+					store.aeroFastHits(reachable[1], KillAuraV4, srvNow, beat, core.furyMultiplier() < 1)
+				end
 				stats.sends += 1
 				lastSent = os.clock()
 				local ideal = nextSend + beat
@@ -9690,6 +9696,10 @@ run(function()
 					end
 				end
 				if sent == 0 then return end
+				if store.aeroFastHits and reachable[1] then
+					local srvNow = workspace:GetServerTimeNow()
+					store.aeroFastHits(reachable[1], KillAuraV5, srvNow, floor, core.furyMultiplier() < 1)
+				end
 				local sentAt = os.clock()
 				lastSent = sentAt
 				stats.sends += 1
@@ -11889,7 +11899,8 @@ run(function()
 		end
 
 		local function tripAlive(gen, ent)
-			return fast.gen == gen and Killaura.Enabled and FastHits.Enabled and entitylib.isAlive and not hs.wasDown and aliveTarget(ent)
+			local external = fast.externalModule and fast.externalModule.Enabled
+			return fast.gen == gen and (Killaura.Enabled or external) and FastHits.Enabled and entitylib.isAlive and not hs.wasDown and aliveTarget(ent)
 		end
 
 		local function pinHand()
@@ -11936,7 +11947,7 @@ run(function()
 			if not (got and typeof(remote) == 'Instance' and typeof(fire) == 'Instance') then
 				return
 			end
-			if not (Killaura.Enabled and FastHits.Enabled) then
+			if not ((Killaura.Enabled or (fast.externalModule and fast.externalModule.Enabled)) and FastHits.Enabled) then
 				return
 			end
 			local aim = fastAim(e, ent, root)
@@ -12131,7 +12142,12 @@ run(function()
 			return worth
 		end
 
-		local function fireFast(ent)
+		local function fireFast(ent, external)
+			local sendAt = external and fast.externalSendAt or kaLastRealSend
+			local seq = external and fast.externalSeq or kaSeq
+			local lastSrv = external and fast.externalLastSrv or kaLastSrv
+			local period = external and fast.externalPeriod or kaPeriod
+			local fury = external and fast.externalFury or kaFuryActive
 			local callNow = os.clock()
 			if callNow - (fast.lastCall or 0) > 1 then
 				fast.engageAt = serverNow()
@@ -12140,7 +12156,7 @@ run(function()
 			if hs.wasDown then
 				return
 			end
-			if kaLastRealSend <= 0 then
+			if sendAt <= 0 then
 				local firstAt = os.clock()
 				fast.noSendSince = fast.noSendSince or firstAt
 				if firstAt - fast.noSendSince < 1.5 then
@@ -12149,17 +12165,15 @@ run(function()
 			else
 				fast.noSendSince = nil
 			end
-			if kaLastRealSend ~= fast.seenSend then
-				if kaLastRealSend - (fast.seenSend or 0) > 3 then
-					fast.engageAt = kaLastRealSend
-				end
-				fast.seenSend = kaLastRealSend
+			if sendAt ~= fast.seenSend then
+				if sendAt - (fast.seenSend or 0) > 3 then fast.engageAt = sendAt end
+				fast.seenSend = sendAt
 			end
 			local now = os.clock()
 			if fast.busy and now - fast.busyAt > 2.5 then
 				fast.busy = false
 			end
-			if LegitSwitch.Enabled and kaSeq == fast.seqAtTrip and now - (fast.endAt or 0) < 0.6 then
+			if LegitSwitch.Enabled and seq == fast.seqAtTrip and now - (fast.endAt or 0) < 0.6 then
 				return
 			end
 			if fast.busy or now < fast.at then
@@ -12265,20 +12279,20 @@ run(function()
 			fast.slotRef = nil
 			if not LegitSwitch.Enabled then
 				fast.slotRef = nil
-				local ref = kaLastRealSend
+				local ref = sendAt
 				if hitE and trip[1] == hitE and hs.on and ref > 0 and swordNow - ref < 0.6 then
 					local flight = probeFlight(hitE)
 					if flight == nil then
 						return
 					end
-					local slot = ref + (kaFuryActive and 0.15 or 0.185) - math.max(flight, 0) - hs.resid[hitE.kind]
-					if swordNow < slot - 0.012 or swordNow > slot + (kaFuryActive and 0.03 or 0.05) then
+					local slot = ref + (fury and 0.15 or 0.185) - math.max(flight, 0) - hs.resid[hitE.kind]
+					if swordNow < slot - 0.012 or swordNow > slot + (fury and 0.03 or 0.05) then
 						return
 					end
 				end
 			elseif hitE and trip[1] == hitE then
-				local ref = kaLastRealSend
-				if hs.on and not kaFuryActive and ref > 0 and swordNow - ref < 0.6 then
+				local ref = sendAt
+				if hs.on and not fury and ref > 0 and swordNow - ref < 0.6 then
 					local flight = probeFlight(hitE)
 					if flight == nil then
 						return
@@ -12291,10 +12305,10 @@ run(function()
 					end
 					fast.slotRef = ref
 				end
-			elseif kaLastRealSend > 0 and swordNow - kaLastRealSend < 1 then
+			elseif sendAt > 0 and swordNow - sendAt < 1 then
 				local length = #trip * (shotLead() + fast.hold) + 0.01
-				local late = length - (kaLastSrv + kaPeriod - swordNow)
-				if late > math.max(0.06, length - kaPeriod + 0.03) then
+				local late = length - (lastSrv + period - swordNow)
+				if late > math.max(0.06, length - period + 0.03) then
 					return
 				end
 			end
@@ -12306,10 +12320,21 @@ run(function()
 				return
 			end
 			budgetPush(os.clock())
-			fast.seqAtTrip = kaSeq
+			fast.seqAtTrip = seq
 			fast.at = now + 0.1
 			targetinfo.Targets[ent] = tick() + 1
 			fastSend(trip, ent)
+		end
+
+		store.aeroFastHits = function(ent, module, sentAt, period, fury)
+			if not (ent and module and module.Enabled and FastHits.Enabled and entitylib.isAlive) then return end
+			fast.externalModule = module
+			fast.externalSendAt = sentAt or workspace:GetServerTimeNow()
+			fast.externalLastSrv = fast.externalSendAt
+			fast.externalPeriod = period or 0.296
+			fast.externalFury = fury == true
+			fast.externalSeq = (fast.externalSeq or 0) + 1
+			fireFast(ent, true)
 		end
 
 		local function healHand()
