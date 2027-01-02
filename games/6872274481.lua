@@ -9384,6 +9384,14 @@ run(function()
 					if seconds >= 0.2 and seconds <= 0.35 then realFloor = seconds end
 				end
 			end)
+			-- the server's real gate is the sword's attackSpeed (see SwordController: attack speed check).
+			-- learn it from the equipped sword so the floor matches the weapon, not a guessed rate.
+			pcall(function()
+				local w, m = getWeapon()
+				if m and m.sword and type(m.sword.attackSpeed) == 'number' then
+					realFloor = m.sword.attackSpeed
+				end
+			end)
 		end)
 		return remote5 ~= nil
 	end
