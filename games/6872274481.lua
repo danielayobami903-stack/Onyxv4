@@ -7158,7 +7158,7 @@ run(function()
         end
         noteSend()
         local srvNow = workspace:GetServerTimeNow()
-        if store.aeroFastHits then store.aeroFastHits(v, Killaura, srvNow, kaPeriod, kaFuryActive) end
+        if store.aeroFastHits then store.aeroFastHits(v, Killaura, FastHitsK, srvNow, kaPeriod, kaFuryActive) end
         store.attackReach = (dist * 100) // 1 / 100
         store.attackReachUpdate = tick() + 1
         kaLastRealSend = srvNow
@@ -7758,6 +7758,7 @@ end)
 
 run(function()
 	local KillAuraV2
+	local FastHitsV2
 	local FastStart
 	local CustomInterval
 	local IntervalMs
@@ -7866,7 +7867,7 @@ run(function()
 						local ok, sent, target = pcall(core.attempt)
 						if ok and sent then
 							if store.aeroFastHits and target then
-								store.aeroFastHits(target, KillAuraV2, now, interval, fury)
+								store.aeroFastHits(target, KillAuraV2, FastHitsV2, now, interval, fury)
 							end
 							noteSend()
 							lastSrv = fury and now or math.max(lastSrv + interval, now)
@@ -7938,6 +7939,10 @@ run(function()
 		return string.format('%dh/%ds', hitsLast10(), sendsLast10())
 	end
 
+	FastHitsV2 = KillAuraV2:CreateToggle({
+		Name = 'Fast hits',
+		Tooltip = 'uses AeroV4 Fast Hits after successful attacks'
+	})
 	FastStart = KillAuraV2:CreateToggle({
 		Name = 'Fast start',
 		Default = true,
@@ -8433,7 +8438,7 @@ run(function()
 				store.attackReachUpdate = tick() + 1
 				if store.aeroFastHits and lastLead and entitylib.isAlive then
 					local srvNow = workspace:GetServerTimeNow()
-					store.aeroFastHits(lastLead, KillAuraV3, srvNow, 0.296, core.furyMultiplier() < 1)
+					store.aeroFastHits(lastLead, KillAuraV3, FastHitsV3, srvNow, 0.296, core.furyMultiplier() < 1)
 				end
 			end
 
@@ -8789,6 +8794,7 @@ end)
 
 run(function()
 	local KillAuraV4
+	local FastHitsV4
 	local Targets
 	local Sort
 	local AttackRange
@@ -9120,7 +9126,7 @@ run(function()
 				if sent == 0 then return end
 				if store.aeroFastHits and reachable[1] then
 					local srvNow = workspace:GetServerTimeNow()
-					store.aeroFastHits(reachable[1], KillAuraV4, srvNow, beat, core.furyMultiplier() < 1)
+					store.aeroFastHits(reachable[1], KillAuraV4, FastHitsV4, srvNow, beat, core.furyMultiplier() < 1)
 				end
 				stats.sends += 1
 				lastSent = os.clock()
@@ -9284,6 +9290,10 @@ run(function()
 		Suffix = 's',
 		Tooltip = 'how long after your last swing it keeps hitting'
 	})
+	FastHitsV4 = KillAuraV4:CreateToggle({
+		Name = 'Fast hits',
+		Tooltip = 'uses AeroV4 Fast Hits after successful attacks'
+	})
 	SendGap = KillAuraV4:CreateSlider({
 		Name = 'Send gap',
 		Min = 138,
@@ -9324,6 +9334,7 @@ end)
 
 run(function()
 	local KillAuraV5
+	local FastHitsV5
 	local Targets
 	local Sort
 	local AttackRange
@@ -9742,7 +9753,7 @@ run(function()
 				if sent == 0 then return end
 				if store.aeroFastHits and reachable[1] then
 					local srvNow = workspace:GetServerTimeNow()
-					store.aeroFastHits(reachable[1], KillAuraV5, srvNow, floor, core.furyMultiplier() < 1)
+					store.aeroFastHits(reachable[1], KillAuraV5, FastHitsV5, srvNow, floor, core.furyMultiplier() < 1)
 				end
 				local sentAt = os.clock()
 				lastSent = sentAt
@@ -9937,6 +9948,10 @@ run(function()
 		Tooltip = 'prints sends, landed hits, rejects, on time and late hits, the learned shift and margin, and the floor every second'
 	})
 
+	FastHitsV5 = KillAuraV5:CreateToggle({
+		Name = 'Fast hits',
+		Tooltip = 'uses AeroV4 Fast Hits after successful attacks'
+	})
 	FloorOverride = KillAuraV5:CreateSlider({
 		Name = 'Floor override',
 		Min = 0, Max = 0.4, Default = 0, Step = 0.001, Precision = 3, Suffix = ' s',
@@ -11961,8 +11976,8 @@ run(function()
 		end
 
 		local function tripAlive(gen, ent)
-			local external = fast.externalModule and fast.externalModule.Enabled
-			return fast.gen == gen and (Killaura.Enabled or external) and FastHits.Enabled and entitylib.isAlive and not hs.wasDown and aliveTarget(ent)
+			local external = fast.externalModule and fast.externalModule.Enabled and fast.externalToggle and fast.externalToggle.Enabled
+			return fast.gen == gen and (Killaura.Enabled or external) and (external or FastHits.Enabled) and entitylib.isAlive and not hs.wasDown and aliveTarget(ent)
 		end
 
 		local function pinHand()
@@ -12009,7 +12024,8 @@ run(function()
 			if not (got and typeof(remote) == 'Instance' and typeof(fire) == 'Instance') then
 				return
 			end
-			if not ((Killaura.Enabled or (fast.externalModule and fast.externalModule.Enabled)) and FastHits.Enabled) then
+			local external = fast.externalModule and fast.externalModule.Enabled and fast.externalToggle and fast.externalToggle.Enabled
+			if not ((Killaura.Enabled and FastHits.Enabled) or external) then
 				return
 			end
 			local aim = fastAim(e, ent, root)
@@ -12388,9 +12404,10 @@ run(function()
 			fastSend(trip, ent)
 		end
 
-		store.aeroFastHits = function(ent, module, sentAt, period, fury)
-			if not (ent and module and module.Enabled and FastHits.Enabled and entitylib.isAlive) then return end
+		store.aeroFastHits = function(ent, module, toggle, sentAt, period, fury)
+			if not (ent and module and module.Enabled and toggle and toggle.Enabled and entitylib.isAlive) then return end
 			fast.externalModule = module
+			fast.externalToggle = toggle
 			fast.externalSendAt = sentAt or workspace:GetServerTimeNow()
 			fast.externalLastSrv = fast.externalSendAt
 			fast.externalPeriod = period or 0.296
